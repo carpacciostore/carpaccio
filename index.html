@@ -638,19 +638,89 @@
     function markDone(id) { const o = dispatchState.orders.find(x => x.id === id); if (o) o.done = true; saveDispatchAndSync(); renderDispatch(); }
     function removeDispatchOrder(id) { dispatchState.orders = dispatchState.orders.filter(x => x.id !== id); saveDispatchAndSync(); renderDispatch(); }
 
-    function isClosedOcStatus(raw) { const s = String(raw.status ?? raw.order_status ?? raw.state ?? '').toLowerCase(); return raw.closed === true || raw.completed === true || raw.archived === true || ['closed', 'cerrado', 'completed', 'completado', 'delivered', 'entregado', 'cancelled', 'cancelado', 'finished', 'finalizado', 'archived', 'despachado'].some(k => s.includes(k)); }
+    function isClosedOcStatus(raw) {
+      const s = String(raw.status ?? raw.order_status ?? raw.state ?? '').toLowerCase();
+      return raw.closed === true || raw.completed === true || raw.archived === true ||
+        ['closed', 'cerrado', 'completed', 'completado', 'delivered', 'entregado', 'cancelled', 'cancelado', 'finished', 'finalizado', 'archived', 'despachado'].some(k => s.includes(k));
+    }
     function getHiddenOcUids() { try { return new Set(JSON.parse(localStorage.getItem(STORAGE_KEYS.ocHidden) || '[]')); } catch (_) { return new Set(); } }
     function hideOcOrder(encodedUid) { const h = getHiddenOcUids(); h.add(decodeURIComponent(encodedUid)); try { localStorage.setItem(STORAGE_KEYS.ocHidden, JSON.stringify(Array.from(h))); } catch (_) {} renderOcOrdersList(); }
+
     function normalizeOcItem(raw) {
-      const customerName = raw.customerName || raw.client?.name || raw.customer?.name || raw.customer_name || 'Cliente', orderNum = String(raw.daily_id ?? raw.order_number ?? raw.code ?? raw.id ?? ''), type = raw.type || mapOrderType(raw.service_type || raw.delivery_type), area = raw.area || raw.address?.area || '', createdAt = raw.createdAt || raw.created_at || '', scheduledRaw = raw.scheduled_at || raw.scheduledAt || raw.delivery?.scheduled_at || '', todayStr = getCaracasTodayStr(), createdParts = formatCaracasDateTimeParts(createdAt), schedParts = formatCaracasDateTimeParts(scheduledRaw), isFutureScheduled = Boolean(schedParts && schedParts.dateStr > todayStr), rawTotal = raw.total ?? raw.amount ?? null, totalLabel = (rawTotal !== null && rawTotal !== '' && !isNaN(Number(rawTotal))) ? `$${Number(rawTotal).toFixed(2)}` : '', closed = Boolean(raw.closed) || isClosedOcStatus(raw), whenBadge = schedParts ? `${schedParts.dateStr === todayStr ? 'Hoy' : schedParts.shortDate} · ${schedParts.time12}` : (createdParts ? `${createdParts.dateStr === todayStr ? 'Hoy' : createdParts.shortDate} · ${createdParts.time12}` : 'Hoy');
-      return { uid: `${orderNum}__${customerName}__${scheduledRaw || createdAt}`, id: orderNum, customerName, type, area, schedParts, isFutureScheduled, whenBadge, totalLabel, closed };
+      const customerName = raw.customerName || raw.client?.name || raw.customer?.name || raw.customer_name || 'Cliente';
+      const orderNum = String(raw.daily_id ?? raw.order_number ?? raw.code ?? raw.id ?? '');
+      const type = raw.type || mapOrderType(raw.service_type || raw.delivery_type);
+      const area = raw.area || raw.address?.area || '';
+      const createdAt = raw.createdAt || raw.created_at || '';
+      const scheduledRaw = raw.scheduled_at || raw.scheduledAt || raw.delivery?.scheduled_at || '';
+      const todayStr = getCaracasTodayStr();
+      const createdParts = formatCaracasDateTimeParts(createdAt);
+      const schedParts = formatCaracasDateTimeParts(scheduledRaw);
+      const effectiveParts = schedParts || createdParts;
+      const isFutureScheduled = Boolean(schedParts && schedParts.dateStr > todayStr);
+      const isPastOrder = Boolean(effectiveParts && effectiveParts.dateStr < todayStr && !isFutureScheduled);
+      const rawTotal = raw.total ?? raw.amount ?? null;
+      const totalLabel = (rawTotal !== null && rawTotal !== '' && !isNaN(Number(rawTotal))) ? `$${Number(rawTotal).toFixed(2)}` : '';
+      const closed = Boolean(raw.closed) || isClosedOcStatus(raw);
+      const whenBadge = schedParts
+        ? `${schedParts.dateStr === todayStr ? 'Hoy' : schedParts.shortDate} · ${schedParts.time12}`
+        : (createdParts ? `${createdParts.dateStr === todayStr ? 'Hoy' : createdParts.shortDate} · ${createdParts.time12}` : 'Hoy');
+      return {
+        uid: `${orderNum}__${customerName}__${scheduledRaw || createdAt}`,
+        id: orderNum,
+        customerName,
+        type,
+        area,
+        schedParts,
+        isFutureScheduled,
+        isPastOrder,
+        whenBadge,
+        totalLabel,
+        closed
+      };
     }
+
     function renderOcOrdersList() {
-      const wrap = document.getElementById('oc-orders-wrap'); if (!wrap) return; const onlyDelivery = document.getElementById('chk-only-delivery')?.checked ?? true, hidden = getHiddenOcUids(), dispatched = new Set(dispatchState.orders.filter(o => o.sourceUid).map(o => o.sourceUid));
-      const list = availableOcOrders.filter(o => !o.closed && !hidden.has(o.uid) && !dispatched.has(o.uid) && (!onlyDelivery || String(o.type).toLowerCase() === 'delivery'));
-      if (!list.length) { wrap.innerHTML = '<div class="col-span-full bg-slate-950/70 border border-dashed border-slate-800 rounded-xl p-3 text-center text-xs text-slate-400">No hay pedidos pendientes por gestionar en OlaClick.</div>'; return; }
-      wrap.innerHTML = list.map(oc => `<div class="bg-slate-950 border ${oc.isFutureScheduled ? 'border-amber-500/40' : 'border-slate-800'} rounded-xl p-3 flex items-center justify-between gap-2"><div class="min-w-0"><div class="flex items-center gap-1.5 text-[11px] font-bold flex-wrap"><span class="text-sky-400 uppercase">${oc.type}</span><span class="${oc.isFutureScheduled ? 'text-amber-300 font-black' : 'text-slate-400'}">• ${oc.whenBadge}</span>${oc.id ? `<span class="text-slate-400">• #${oc.id}</span>` : ''}${oc.totalLabel ? `<span class="text-slate-400">• ${oc.totalLabel}</span>` : ''}</div><div class="text-sm font-extrabold text-white truncate">${oc.customerName}${oc.area ? ' (' + oc.area + ')' : ''}</div></div><div class="flex items-center gap-1.5 shrink-0"><button type="button" onclick="importOcOrderToDispatch('${encodeURIComponent(oc.uid)}')" class="px-3 py-2 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-500 text-white">PEDIR MOTORIZADO</button><button type="button" onclick="hideOcOrder('${encodeURIComponent(oc.uid)}')" class="px-2 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">X</button></div></div>`).join('');
+      const wrap = document.getElementById('oc-orders-wrap');
+      if (!wrap) return;
+      const onlyDelivery = document.getElementById('chk-only-delivery')?.checked ?? true;
+      const hidden = getHiddenOcUids();
+      const dispatched = new Set(dispatchState.orders.filter(o => o.sourceUid).map(o => o.sourceUid));
+      const seenIds = new Set();
+
+      const list = availableOcOrders.filter(o => {
+        if (o.closed || o.isPastOrder || hidden.has(o.uid) || dispatched.has(o.uid)) return false;
+        if (onlyDelivery && String(o.type).toLowerCase() !== 'delivery') return false;
+        const dedupKey = o.id ? `${o.id}__${o.whenBadge}` : o.uid;
+        if (seenIds.has(dedupKey)) return false;
+        seenIds.add(dedupKey);
+        return true;
+      });
+
+      if (!list.length) {
+        wrap.innerHTML = '<div class="col-span-full bg-slate-950/70 border border-dashed border-slate-800 rounded-xl p-3 text-center text-xs text-slate-400">No hay pedidos pendientes por gestionar en OlaClick.</div>';
+        return;
+      }
+
+      wrap.innerHTML = list.map(oc => `
+        <div class="bg-slate-950 border ${oc.isFutureScheduled ? 'border-amber-500/40' : 'border-slate-800'} rounded-xl p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 text-[11px] font-bold flex-wrap">
+              <span class="text-sky-400 uppercase">${oc.type}</span>
+              <span class="${oc.isFutureScheduled ? 'text-amber-300 font-black' : 'text-slate-400'}">• ${oc.whenBadge}</span>
+              ${oc.id ? `<span class="text-slate-400">• #${oc.id}</span>` : ''}
+              ${oc.totalLabel ? `<span class="text-slate-400">• ${oc.totalLabel}</span>` : ''}
+            </div>
+            <div class="text-sm font-extrabold text-white truncate">${oc.customerName}${oc.area ? ' (' + oc.area + ')' : ''}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="importOcOrderToDispatch('${encodeURIComponent(oc.uid)}')" class="px-3 py-2 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-500 text-white">PEDIR MOTORIZADO</button>
+            <button type="button" onclick="hideOcOrder('${encodeURIComponent(oc.uid)}')" class="px-2 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">X</button>
+          </div>
+        </div>
+      `).join('');
     }
+
     function importOcOrderToDispatch(encodedUid) {
       const oc = availableOcOrders.find(x => x.uid === decodeURIComponent(encodedUid)); if (!oc) return; selectedOcUid = oc.uid; document.getElementById('manual-panel').open = true;
       const tag = [oc.id ? `#${oc.id}` : '', oc.whenBadge].filter(Boolean).join(' · ');
@@ -658,16 +728,37 @@
       document.getElementById('inp-date').value = oc.isFutureScheduled && oc.schedParts?.dateStr ? oc.schedParts.dateStr : getCaracasTodayStr();
       if (oc.schedParts?.time24) { setMode('target'); document.getElementById('inp-time').value = oc.schedParts.time24; } updatePreview();
     }
+
     async function syncOrdersFromOlaClick() {
-      const btn = document.getElementById('btn-sync-olaclick'); btn?.classList.add('opacity-60');
+      const btn = document.getElementById('btn-sync-olaclick');
+      btn?.classList.add('opacity-60');
       try {
-        const startDate = getCaracasDateOffsetStr(-7), endDate = getCaracasDateOffsetStr(30), params = new URLSearchParams({ page: '1', per_page: '50', 'filter[start_date]': startDate, 'filter[end_date]': endDate });
-        const r = await fetch(`${PAGO_MOVIL_CONFIG.olaclickProxyUrl}?${params.toString()}`, { headers: { Accept: 'application/json' } }); if (!r.ok) throw new Error();
-        const data = await r.json(); availableOcOrders = (Array.isArray(data) ? data : (data?.data || data?.orders || [])).map(normalizeOcItem);
+        const startDate = getCaracasDateOffsetStr(-1);
+        const endDate = getCaracasDateOffsetStr(14);
+        const params = new URLSearchParams({
+          page: '1',
+          per_page: '50',
+          'filter[start_date]': startDate,
+          'filter[end_date]': endDate
+        });
+        const r = await fetch(`${PAGO_MOVIL_CONFIG.olaclickProxyUrl}?${params.toString()}`, { headers: { Accept: 'application/json' } });
+        if (!r.ok) throw new Error();
+        const data = await r.json();
+        availableOcOrders = (Array.isArray(data) ? data : (data?.data || data?.orders || [])).map(normalizeOcItem);
         const closedUids = new Set(availableOcOrders.filter(o => o.closed).map(o => o.uid));
-        if (closedUids.size) { const prev = dispatchState.orders.length; dispatchState.orders = dispatchState.orders.filter(o => !o.sourceUid || !closedUids.has(o.sourceUid)); if (dispatchState.orders.length !== prev) { saveDispatchAndSync(); renderDispatch(); } }
-        document.getElementById('oc-sync-status').textContent = `Sincronizado (${availableOcOrders.filter(o => !o.closed).length} abiertos · ${startDate} a ${endDate})`;
-      } catch (_) {} renderOcOrdersList(); btn?.classList.remove('opacity-60');
+        if (closedUids.size) {
+          const prev = dispatchState.orders.length;
+          dispatchState.orders = dispatchState.orders.filter(o => !o.sourceUid || !closedUids.has(o.sourceUid));
+          if (dispatchState.orders.length !== prev) {
+            saveDispatchAndSync();
+            renderDispatch();
+          }
+        }
+        const activeCount = availableOcOrders.filter(o => !o.closed && !o.isPastOrder).length;
+        document.getElementById('oc-sync-status').textContent = `Sincronizado (${activeCount} abiertos · ${startDate} a ${endDate})`;
+      } catch (_) {}
+      renderOcOrdersList();
+      btn?.classList.remove('opacity-60');
     }
 
     function renderDispatch() {
