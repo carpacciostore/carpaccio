@@ -1,1241 +1,723 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
-    <title>Carpaccio Store — Pago Móvil</title>
-    <link rel="icon" type="image/png" href="logo%20fondo%20transparente.png">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Carpaccio Store — Cobro y Despacho</title>
+  <link rel="icon" type="image/png" href="logo%20fondo%20transparente.png" />
 
-    <!-- Vista previa en WhatsApp / Open Graph -->
-    <meta property="og:type" content="website">
-    <meta property="og:site_name" content="Carpaccio Store">
-    <meta property="og:title" content="Pago Móvil — Carpaccio Store">
-    <meta property="og:description" content="Copia los datos con un toque y realiza tu Pago Móvil en bolívares.">
-    <meta property="og:url" content="https://carpacciostore.github.io/carpaccio-cobro/">
-    <meta property="og:image" content="https://carpacciostore.github.io/carpaccio-cobro/logo%20fondo%20transparente.png">
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Carpaccio Store" />
+  <meta property="og:title" content="Pago Móvil — Carpaccio Store" />
+  <meta property="og:description" content="Copia los datos con un toque y realiza tu Pago Móvil en bolívares." />
+  <meta property="og:url" content="https://carpacciostore.github.io/carpaccio/" />
+  <meta property="og:image" content="https://carpacciostore.github.io/carpaccio/logo%20fondo%20transparente.png" />
 
-    <meta name="theme-color" content="#0f172a">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Carpaccio Cobro">
-    
-    <link rel="icon" type="image/png" href="logo%20fondo%20transparente.png">
-    <link rel="apple-touch-icon" href="logo%20fondo%20transparente.png">
-    <link rel="manifest" href="manifest.json">
-    
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            -webkit-tap-highlight-color: transparent;
-        }
-        @keyframes slideUp {
-            from { transform: translateY(100%); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
-        }
-        .toast-enter {
-            animation: slideUp 0.25s ease-out forwards;
-        }
-        details > summary { list-style: none; }
-        details > summary::-webkit-details-marker { display: none; }
-    </style>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Carpaccio Store" />
+  <link rel="apple-touch-icon" href="logo%20fondo%20transparente.png" />
+  <link rel="manifest" href="manifest.json" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    details > summary { list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-enter { animation: slideUp 0.25s ease-out forwards; }
+    @keyframes alarmFlash {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.85); background-color: rgb(220, 38, 38); color: #fff; }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); background-color: rgb(251, 191, 36); color: #0f172a; }
+    }
+    .alarm-active { animation: alarmFlash 0.9s infinite; }
+  </style>
 </head>
-<body class="min-h-screen">
+<body class="min-h-screen bg-slate-950 text-slate-50">
 
-    <!-- ==========================================================
-         MODO 1: VISTA DEL CLIENTE (#c=... o ?vista=cliente&...)
-         ========================================================== -->
-    <div id="clientView" class="hidden min-h-screen bg-slate-50 text-slate-900 py-6 px-4">
-        <main class="max-w-md mx-auto bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-           <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-                <div>
-                    <h1 class="font-bold text-base text-slate-900">Paga a Carpaccio Store</h1>
-                    <p id="orderSubtitle" class="text-xs text-slate-500">Usa "Copiar todos" o copia cada dato para hacer tu Pago Móvil.</p>
+  <!-- VISTA DEL CLIENTE -->
+  <div id="clientView" class="hidden min-h-screen bg-slate-50 text-slate-900 py-6 px-4">
+    <main class="max-w-md mx-auto bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+        <div>
+          <h1 class="font-bold text-base text-slate-900">Paga a Carpaccio Store</h1>
+          <p class="text-xs text-slate-500">Usa "Copiar todos" o copia cada dato para hacer tu Pago Móvil.</p>
+        </div>
+        <span class="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap shrink-0">
+          Pago Móvil
+        </span>
+      </div>
+      <div class="divide-y divide-slate-100">
+        <div class="px-5 py-4 flex items-center justify-between gap-3">
+          <div><span class="text-xs text-slate-500 block">Destino</span><strong id="valBanco" class="text-sm font-bold text-slate-900">0105 - Mercantil</strong></div>
+          <button onclick="copyField('valBanco', 'Banco')" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">Copiar</button>
+        </div>
+        <div class="px-5 py-4 flex items-center justify-between gap-3">
+          <div><span class="text-xs text-slate-500 block">Cédula</span><strong id="valCedula" class="text-sm font-bold text-slate-900">13872769</strong></div>
+          <button onclick="copyField('valCedula', 'Cédula')" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">Copiar</button>
+        </div>
+        <div class="px-5 py-4 flex items-center justify-between gap-3">
+          <div><span class="text-xs text-slate-500 block">Teléfono</span><strong id="valTelefono" class="text-sm font-bold text-slate-900">04265204892</strong></div>
+          <button onclick="copyField('valTelefono', 'Teléfono')" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">Copiar</button>
+        </div>
+        <div class="px-5 py-4 flex items-center justify-between gap-3">
+          <div><span class="text-xs text-slate-500 block">Monto</span><strong id="valMontoCopy" class="text-base font-extrabold text-slate-900 block">Bs. 0</strong></div>
+          <button onclick="copyMontoRaw()" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">Copiar</button>
+        </div>
+      </div>
+      <div class="p-5 space-y-3 bg-white">
+        <button onclick="copyAllData()" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300 text-slate-800 hover:bg-slate-50">Copiar todos</button>
+        <p id="copyFeedback" class="text-xs font-semibold text-emerald-700 min-h-[1rem]"></p>
+      </div>
+    </main>
+  </div>
+
+  <!-- APLICACIÓN UNIFICADA -->
+  <div id="posAppView" class="min-h-screen bg-slate-950 text-slate-50 pb-16">
+    <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30 shadow-lg">
+      <div class="max-w-4xl mx-auto px-4 py-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 flex items-center justify-center overflow-hidden shrink-0">
+              <img src="logo%20fondo%20transparente.png" alt="Carpaccio Store" class="w-full h-full object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+              <span class="hidden w-full h-full bg-gradient-to-br from-rose-500 to-amber-600 rounded-xl items-center justify-center font-extrabold text-white text-lg">CS</span>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="font-extrabold text-base sm:text-lg text-white leading-tight">Carpaccio Store</h1>
+                <span id="kv-sync-pill" class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">SYNC: --</span>
+              </div>
+              <p id="status-msg" class="text-xs text-emerald-400 font-semibold">Operación unificada · Producción</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="flex items-center gap-2 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                  <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">BCV</span>
                 </div>
-                <span id="statusPill" class="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap text-center shrink-0">
-                    Pago Móvil
-                </span>
+                <div class="flex items-baseline gap-1">
+                  <span class="text-sm sm:text-base font-extrabold text-emerald-400 tabular-nums" id="bcvRateDisplay">...</span>
+                  <button onclick="openEditRateModal()" title="Editar tasa local" class="text-slate-400 hover:text-white p-0.5">
+                    <i data-lucide="pencil" class="w-3 h-3"></i>
+                  </button>
+                </div>
+                <p id="bcvUpdatedTime" class="text-[9px] text-slate-500">Actualizando...</p>
+              </div>
+              <button onclick="fetchBCVRate(true)" id="refreshBcvBtn" title="Actualizar tasa BCV" class="p-2 bg-slate-900 hover:bg-slate-800 text-slate-200 rounded-lg border border-slate-800">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              </button>
             </div>
 
-            <div id="statusNotice" class="px-5 py-3 bg-slate-50 border-b border-slate-100">
-                <p id="statusNoticeText" class="text-xs text-slate-600 leading-relaxed">
-                    Verifica el monto exacto en bolívares antes de confirmar la transferencia.
-                </p>
+            <div class="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl text-right">
+              <div id="clock" class="text-sm sm:text-base font-black tabular-nums">--:--:--</div>
+              <div class="text-[9px] text-slate-400 uppercase">Caracas</div>
             </div>
 
-            <div class="divide-y divide-slate-100">
-                <div class="px-5 py-4 flex items-center justify-between gap-3">
-                    <div>
-                        <span class="text-xs text-slate-500 block">Destino</span>
-                        <strong id="valBanco" class="text-sm font-bold text-slate-900">0105 - Mercantil</strong>
-                    </div>
-                    <button onclick="copyField('valBanco', 'Banco')" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 active:scale-95 transition">
-                        Copiar
-                    </button>
-                </div>
-
-                <div class="px-5 py-4 flex items-center justify-between gap-3">
-                    <div>
-                        <span class="text-xs text-slate-500 block">Cédula</span>
-                        <strong id="valCedula" class="text-sm font-bold text-slate-900">13872769</strong>
-                    </div>
-                    <button onclick="copyField('valCedula', 'Cédula')" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 active:scale-95 transition">
-                        Copiar
-                    </button>
-                </div>
-
-                <div class="px-5 py-4 flex items-center justify-between gap-3">
-                    <div>
-                        <span class="text-xs text-slate-500 block">Teléfono</span>
-                        <strong id="valTelefono" class="text-sm font-bold text-slate-900">04265204892</strong>
-                    </div>
-                    <button onclick="copyField('valTelefono', 'Teléfono')" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 active:scale-95 transition">
-                        Copiar
-                    </button>
-                </div>
-
-                <div class="px-5 py-4 flex items-center justify-between gap-3">
-                    <div>
-                        <span class="text-xs text-slate-500 block">Monto</span>
-                        <strong id="valMontoCopy" class="text-base font-extrabold text-slate-900 block">Bs. 0</strong>
-                        <span id="valRefUsd" class="text-xs text-slate-500"></span>
-                    </div>
-                    <button onclick="copyMontoRaw()" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 active:scale-95 transition">
-                        Copiar
-                    </button>
-                </div>
-            </div>
-
-            <div class="p-5 space-y-3 bg-white">
-                <button onclick="copyAllData()" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300 text-slate-800 hover:bg-slate-50 active:scale-95 transition">
-                    Copiar todos
-                </button>
-
-                <p id="metaInfo" class="text-[11px] text-slate-400"></p>
-                <p id="copyFeedback" class="text-xs font-semibold text-emerald-700 min-h-[1rem]"></p>
-            </div>
-        </main>
-    </div>
-
-    <!-- ==========================================================
-         MODO 2: APLICACIÓN DE COBRO RÁPIDO (CAJA)
-         ========================================================== -->
-    <div id="posAppView" class="min-h-screen bg-slate-900 text-slate-50 pb-16">
-
-        <!-- ENCABEZADO Y TASA BCV EN VIVO -->
-        <header class="bg-slate-800/95 backdrop-blur-md border-b border-slate-700 sticky top-0 z-30 shadow-lg">
-            <div class="max-w-3xl mx-auto px-4 py-3.5">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center gap-3">
-               <div class="w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center overflow-hidden shrink-0 bg-transparent">
-    <img src="logo%20fondo%20transparente.png" alt="Carpaccio Store" class="w-full h-full object-contain scale-105" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-    <span class="hidden w-full h-full bg-gradient-to-br from-rose-500 to-amber-600 rounded-2xl items-center justify-center font-extrabold text-white text-2xl">CS</span>
-</div>
-                        <div>
-                            <h1 class="font-bold text-base sm:text-lg text-white leading-tight">Carpaccio Store</h1>
-                            <p class="text-xs text-slate-400">Cobro Rápido en Bolívares</p>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700 px-3.5 py-2 rounded-xl">
-                        <div>
-                            <div class="flex items-center gap-1.5">
-                                <span id="bcvStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                                <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Tasa BCV Oficial</span>
-                            </div>
-                            <div class="flex items-baseline gap-1.5">
-                                <span class="text-lg sm:text-xl font-extrabold text-emerald-400" id="bcvRateDisplay">Cargando...</span>
-                                <button onclick="openEditRateModal()" title="Editar tasa manualmente" class="text-slate-400 hover:text-white p-1 rounded-lg transition">
-                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                                </button>
-                            </div>
-                            <p id="bcvUpdatedTime" class="text-[10px] text-slate-500">Actualizando...</p>
-                        </div>
-                        <button onclick="fetchBCVRate(true)" id="refreshBcvBtn" title="Actualizar tasa BCV" class="ml-1 p-2.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 rounded-xl border border-slate-700 transition">
-                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </header>
-
-        <main class="max-w-3xl mx-auto px-4 pt-5 space-y-5">
-
-            <!-- BARRA DE CONEXIÓN OLACLICK (OCULTA PARA CAJA / OPERACIÓN) -->
-            <section id="apiConfigSection" class="hidden bg-slate-800/70 border border-slate-700/80 rounded-2xl overflow-hidden shadow-sm">
-                <button onclick="toggleConfigPanel()" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-800 transition">
-                    <div class="flex items-center gap-2.5">
-                        <i data-lucide="plug-zap" class="w-5 h-5 text-amber-400"></i>
-                        <div>
-                            <span class="font-semibold text-sm text-white block">Conexión API OlaClick</span>
-                            <span id="connectionStatusText" class="text-xs text-slate-400">Sin datos de ejemplo cargados</span>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span id="modeBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 border border-slate-600">MANUAL / API</span>
-                        <i id="configChevron" data-lucide="chevron-down" class="w-5 h-5 text-slate-400 transition-transform duration-200"></i>
-                    </div>
-                </button>
-
-                <div id="configPanel" class="hidden px-4 pb-4 pt-2 border-t border-slate-700/80 bg-slate-900/40 space-y-3">
-                    <p class="text-xs text-slate-300 leading-relaxed">
-                        Pega aquí tu <strong>Token de OlaClick</strong> (generado en <em>Integraciones > API Keys</em> con permiso <code class="bg-slate-800 px-1.5 py-0.5 rounded text-emerald-300">orders:read</code>). Deja <strong>Company / Store ID</strong> vacío si no tienes un ID exacto. Se guarda únicamente en este dispositivo.
-                    </p>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-medium text-slate-400 mb-1">API Token (Bearer)</label>
-                            <input type="password" id="olaclickTokenInput" placeholder="Pega tu token aquí" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500">
-                        </div>
-                        <div>
-                            <div class="flex items-center justify-between mb-1">
-                                <label class="block text-xs font-medium text-slate-400">Company / Store ID (Opcional)</label>
-                                <button type="button" onclick="clearCompanyId()" class="text-[11px] text-slate-400 hover:text-white underline">Vaciar</button>
-                            </div>
-                            <input type="text" id="olaclickCompanyInput" placeholder="Déjalo vacío si no aplica" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500">
-                        </div>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2.5 pt-1">
-                        <button onclick="saveAndConnectOlaClick()" class="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-semibold text-sm px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 transition shadow-md">
-                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                            Guardar y Conectar
-                        </button>
-                        <button onclick="clearOrdersList()" class="flex-1 sm:flex-none bg-slate-700 hover:bg-slate-600 active:scale-95 text-slate-200 font-medium text-sm px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 transition">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            Limpiar Lista
-                        </button>
-                    </div>
-                    <div id="apiAlertBox" class="hidden text-xs p-3 rounded-xl border"></div>
-                </div>
-            </section>
-
-            <!-- LISTA DE PEDIDOS -->
-            <section class="space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h2 class="text-base font-bold text-white flex items-center gap-2">
-                            <i data-lucide="shopping-bag" class="w-5 h-5 text-rose-400"></i>
-                            Pedidos Activos
-                        </h2>
-                        <p class="text-xs text-slate-400">Sincroniza desde OlaClick o carga una orden rápida.</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button onclick="openAddOrderModal()" class="bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition shadow">
-                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                            Nueva Orden
-                        </button>
-                        <button onclick="loadOrders()" id="refreshOrdersBtn" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 flex items-center gap-1.5 transition">
-                            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
-                            Actualizar
-                        </button>
-                    </div>
-                </div>
-
-                <div id="ordersContainer" class="space-y-3"></div>
-            </section>
-
-            <!-- CALCULADORA RÁPIDA AL VUELO (PLEGADA AL FINAL) -->
-            <details id="quickCalcPanel" class="bg-slate-800/75 border border-slate-700/90 rounded-2xl overflow-hidden shadow-md">
-                <summary class="px-4 py-3.5 cursor-pointer flex items-center justify-between gap-2 hover:bg-slate-800 transition select-none">
-                    <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2">
-                        <i data-lucide="calculator" class="w-4 h-4 text-emerald-400"></i>
-                        Cálculo Rápido Manual (Al vuelo)
-                        <span class="text-[11px] font-medium text-slate-400">Toca para abrir</span>
-                    </h2>
-                    <span class="text-[11px] text-slate-400">Enlace corto por WhatsApp</span>
-                </summary>
-
-                <div class="p-4 pt-3 border-t border-slate-700/70 bg-gradient-to-br from-slate-800 to-slate-900/80 space-y-3">
-                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                        <div class="sm:col-span-4">
-                            <label class="block text-[11px] font-medium text-slate-400 mb-1">Monto en USD ($)*</label>
-                            <div class="relative">
-                                <span class="absolute left-3 top-2.5 text-slate-400 font-bold">$</span>
-                                <input type="number" step="0.01" min="0" id="quickUsdInput" oninput="updateQuickCalc()" placeholder="0.00" class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-7 pr-3 py-2.5 text-base font-bold text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500">
-                            </div>
-                        </div>
-                        <div class="sm:col-span-4">
-                            <label class="block text-[11px] font-medium text-slate-400 mb-1">Nombre Cliente (Opcional)</label>
-                            <input type="text" id="quickNameInput" placeholder="Ej: Rodolfo" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500">
-                        </div>
-                        <div class="sm:col-span-4">
-                            <label class="block text-[11px] font-medium text-slate-400 mb-1">WhatsApp (Opcional)</label>
-                            <input type="tel" id="quickPhoneInput" placeholder="04265204892" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500">
-                        </div>
-                    </div>
-
-                    <div class="pt-3 border-t border-slate-700/70 flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <span class="text-[11px] uppercase tracking-wider text-slate-400 block">Total a cobrar en Bolívares</span>
-                            <span id="quickBsResult" class="text-2xl font-extrabold text-emerald-400">Bs. 0,00</span>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                            <button onclick="copyQuickMessage()" class="flex-1 sm:flex-none bg-slate-700 hover:bg-slate-600 active:scale-95 text-white font-semibold text-xs sm:text-sm px-3 py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition">
-                                <i data-lucide="copy" class="w-4 h-4"></i>
-                                Copiar
-                            </button>
-                            <button onclick="sendQuickWhatsAppLink()" class="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition shadow">
-                                <i data-lucide="send" class="w-4 h-4"></i>
-                                WhatsApp Enlace
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </details>
-
-            <!-- ACCESO DISCRETO A AJUSTES DE API (SOLO SI SE NECESITA) -->
-            <div class="pt-2 text-center">
-                <button type="button" onclick="revealApiConfig()" class="text-[11px] text-slate-600 hover:text-slate-400 transition">
-                    Ajustes API
-                </button>
-            </div>
-
-        </main>
-
-        <!-- MODAL PARA AGREGAR ORDEN REAL -->
-        <div id="addOrderModal" onclick="handleBackdropClick(event, 'addOrderModal')" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
-                <div class="flex items-center justify-between">
-                    <h3 class="font-bold text-white text-base">Cargar Orden Real</h3>
-                    <button onclick="closeAddOrderModal()" class="text-slate-400 hover:text-white p-1">
-                        <i data-lucide="x" class="w-5 h-5"></i>
-                    </button>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs text-slate-400 mb-1">N° de Orden</label>
-                        <input type="text" id="newOrderId" placeholder="Ej: 12" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-400 mb-1">Monto USD ($)*</label>
-                        <input type="number" step="0.01" min="0" id="newOrderUsd" placeholder="18.99" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-bold">
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-xs text-slate-400 mb-1">Cliente*</label>
-                    <input type="text" id="newOrderCustomer" placeholder="Ej: Rodolfo Jimenez" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs text-slate-400 mb-1">Modalidad</label>
-                        <select id="newOrderType" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
-                            <option value="Delivery">Delivery</option>
-                            <option value="Pick up">Pick up</option>
-                            <option value="Local">Local</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-400 mb-1">Detalle / Productos</label>
-                        <input type="text" id="newOrderItems" placeholder="Ej: 1x Dúo Crunch" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
-                    </div>
-                </div>
-                <div class="flex justify-end gap-2 pt-1">
-                    <button onclick="closeAddOrderModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-700">Cancelar</button>
-                    <button onclick="saveNewOrder()" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white">Agregar Pedido</button>
-                </div>
-            </div>
+            <button id="btn-sound" type="button" class="px-3 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-black transition">
+              ALARMA ON
+            </button>
+          </div>
         </div>
 
-        <!-- MODAL PARA EDITAR TASA MANUALMENTE -->
-        <div id="editRateModal" onclick="handleBackdropClick(event, 'editRateModal')" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
-                <div class="flex items-center justify-between">
-                    <h3 class="font-bold text-white text-base">Ajustar Tasa BCV Manualmente</h3>
-                    <button onclick="closeEditRateModal()" class="text-slate-400 hover:text-white p-1">
-                        <i data-lucide="x" class="w-5 h-5"></i>
-                    </button>
-                </div>
-                <p class="text-xs text-slate-300">Si necesitas fijar una tasa específica temporalmente, escríbela aquí (usa punto para decimales):</p>
-                <input type="number" step="0.0001" id="manualRateInput" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-lg font-bold text-emerald-400 focus:outline-none focus:border-emerald-500">
-                <div class="flex justify-end gap-2 pt-1">
-                    <button onclick="closeEditRateModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-700">Cancelar</button>
-                    <button onclick="saveManualRate()" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white">Aplicar Tasa</button>
-                </div>
-            </div>
-        </div>
+        <nav class="grid grid-cols-2 gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+          <button id="tab-cobro" type="button" onclick="switchTab('cobro')"
+            class="py-2 px-3 rounded-lg text-xs sm:text-sm font-black flex items-center justify-center gap-2 bg-emerald-600 text-white transition">
+            <i data-lucide="wallet" class="w-4 h-4"></i>
+            Cobro · Pago Móvil
+          </button>
+          <button id="tab-despacho" type="button" onclick="switchTab('despacho')"
+            class="py-2 px-3 rounded-lg text-xs sm:text-sm font-black flex items-center justify-center gap-2 text-slate-300 hover:bg-slate-900 transition">
+            <i data-lucide="bike" class="w-4 h-4"></i>
+            Despacho · Motorizados
+            <span id="tab-dispatch-badge" class="px-1.5 py-0.5 text-[10px] rounded-full bg-rose-600 text-white tabular-nums">0</span>
+          </button>
+        </nav>
+      </div>
+    </header>
 
-        <!-- TOAST DE NOTIFICACIÓN -->
-        <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
+    <!-- PESTAÑA 1: COBRO -->
+    <main id="panel-cobro" class="max-w-4xl mx-auto px-4 pt-5 space-y-5">
+      <section class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="shopping-bag" class="w-5 h-5 text-rose-400"></i>
+              Pedidos Activos
+            </h2>
+            <p class="text-xs text-slate-400">Sincroniza desde OlaClick o carga una orden rápida.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openAddOrderModal()" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              Nueva Orden
+            </button>
+            <button onclick="loadOrders()" id="refreshOrdersBtn" class="bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 flex items-center gap-1.5">
+              <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+              Actualizar
+            </button>
+          </div>
+        </div>
+        <div id="ordersContainer" class="space-y-3"></div>
+      </section>
+
+      <details id="quickCalcPanel" class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <summary class="px-4 py-3.5 cursor-pointer flex items-center justify-between gap-2 hover:bg-slate-800/50 select-none">
+          <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+            <i data-lucide="calculator" class="w-4 h-4 text-emerald-400"></i>
+            Cálculo Rápido Manual (Al vuelo)
+            <span class="text-[11px] font-medium text-slate-400">Toca para abrir</span>
+          </h2>
+          <span class="text-[11px] text-slate-400">Enlace corto por WhatsApp</span>
+        </summary>
+        <div class="p-4 pt-3 border-t border-slate-800 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-4">
+              <label class="block text-[11px] text-slate-400 mb-1">Monto en USD ($)*</label>
+              <input type="number" step="0.01" min="0" id="quickUsdInput" oninput="updateQuickCalc()" placeholder="0.00" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-base font-bold text-white" />
+            </div>
+            <div class="sm:col-span-4">
+              <label class="block text-[11px] text-slate-400 mb-1">Nombre Cliente (Opcional)</label>
+              <input type="text" id="quickNameInput" placeholder="Ej: Rodolfo" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white" />
+            </div>
+            <div class="sm:col-span-4">
+              <label class="block text-[11px] text-slate-400 mb-1">WhatsApp (Opcional)</label>
+              <input type="tel" id="quickPhoneInput" placeholder="04265204892" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white" />
+            </div>
+          </div>
+          <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span class="text-[11px] uppercase text-slate-400 block">Total a cobrar en Bolívares</span>
+              <span id="quickBsResult" class="text-2xl font-extrabold text-emerald-400 tabular-nums">Bs. 0,00</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="copyQuickMessage()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs sm:text-sm px-3 py-2.5 rounded-xl">Copiar</button>
+              <button onclick="sendQuickWhatsAppLink()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl">WhatsApp Enlace</button>
+            </div>
+          </div>
+        </div>
+      </details>
+    </main>
+
+    <!-- PESTAÑA 2: DESPACHO -->
+    <main id="panel-despacho" class="hidden max-w-4xl mx-auto px-4 pt-5 space-y-5">
+      <section class="space-y-3">
+        <h2 class="text-sm font-black uppercase tracking-wider text-slate-200">Pedidos en Despacho (<span id="count-active">0</span>)</h2>
+        <div id="orders-wrap" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </section>
+
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-black uppercase tracking-wider text-emerald-400">Pedidos desde OlaClick</h2>
+            <p id="oc-sync-status" class="text-xs text-slate-400">Toca sincronizar para traer los pedidos abiertos.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="flex items-center gap-1.5 text-xs text-slate-300 bg-slate-950 border border-slate-800 px-2.5 py-1.5 rounded-xl cursor-pointer">
+              <input id="chk-only-delivery" type="checkbox" checked class="accent-rose-500 rounded" />
+              Solo Delivery
+            </label>
+            <button id="btn-sync-olaclick" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black">
+              SINCRONIZAR
+            </button>
+          </div>
+        </div>
+        <div id="oc-orders-wrap" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </section>
+
+      <details id="manual-panel" class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <summary class="px-4 py-3.5 cursor-pointer flex flex-wrap items-center justify-between gap-2 hover:bg-slate-800/40 select-none">
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-black uppercase tracking-wider text-slate-200">Carga Manual / Tiempos</h2>
+            <span class="text-[11px] text-slate-400 font-semibold">Toca para desplegar</span>
+          </div>
+          <div class="flex gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800" onclick="event.stopPropagation()">
+            <button id="mode-accept" type="button" class="px-3 py-1 rounded-lg text-xs font-extrabold bg-rose-600 text-white">Aceptación + Cocina</button>
+            <button id="mode-target" type="button" class="px-3 py-1 rounded-lg text-xs font-extrabold bg-slate-800 text-amber-300">Hora Programada</button>
+          </div>
+        </summary>
+        <div class="p-4 pt-2 border-t border-slate-800 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-400 mb-1">Pedido / Cliente</label>
+              <input id="inp-name" type="text" placeholder="Ej: Pedido 7:30 PM" class="w-full h-11 px-3 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-400 mb-1">Fecha</label>
+              <input id="inp-date" type="date" class="w-full h-11 px-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm font-extrabold tabular-nums" />
+            </div>
+            <div>
+              <label id="lbl-time" class="block text-xs font-bold text-slate-400 mb-1">Hora de aceptación</label>
+              <div class="flex gap-1.5">
+                <input id="inp-time" type="time" class="w-full h-11 px-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-base font-extrabold tabular-nums" />
+                <button id="btn-now" type="button" class="px-3 h-11 rounded-xl bg-slate-800 text-rose-400 text-xs font-black border border-slate-700">AHORA</button>
+              </div>
+            </div>
+            <div id="box-prep">
+              <label class="block text-xs font-bold text-slate-400 mb-1">Cocina (min) · Aviso (-15m)</label>
+              <div class="flex gap-1.5">
+                <input id="inp-prep" type="number" min="1" max="360" value="45" class="w-full h-11 px-3 rounded-xl bg-slate-950 border border-slate-700 text-white text-base font-extrabold tabular-nums" />
+                <input id="inp-lead" type="number" min="1" max="120" value="15" class="w-20 h-11 px-2 rounded-xl bg-slate-950 border border-amber-500/60 text-amber-300 text-base font-extrabold tabular-nums text-center" />
+              </div>
+            </div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-6">
+              <div><span class="block text-[10px] uppercase text-slate-400 font-bold">Sale cocina</span><span id="prev-ready" class="text-lg font-black text-slate-200 tabular-nums">--:--</span></div>
+              <div><span class="block text-[10px] uppercase text-amber-400 font-bold">Pedir motorizado</span><span id="prev-req" class="text-2xl font-black text-amber-400 tabular-nums">--:--</span></div>
+            </div>
+            <button id="btn-add" type="button" class="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm">AGREGAR PEDIDO</button>
+          </div>
+        </div>
+      </details>
+    </main>
+
+    <!-- MODALES Y TOAST -->
+    <div id="addOrderModal" onclick="handleBackdropClick(event, 'addOrderModal')" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-white text-base">Cargar Orden Real</h3>
+          <button onclick="closeAddOrderModal()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs text-slate-400 mb-1">N° de Orden</label><input type="text" id="newOrderId" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" /></div>
+          <div><label class="block text-xs text-slate-400 mb-1">Monto USD ($)*</label><input type="number" step="0.01" min="0" id="newOrderUsd" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-bold" /></div>
+        </div>
+        <div><label class="block text-xs text-slate-400 mb-1">Cliente*</label><input type="text" id="newOrderCustomer" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" /></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs text-slate-400 mb-1">Modalidad</label><select id="newOrderType" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"><option value="Delivery">Delivery</option><option value="Pick up">Pick up</option><option value="Local">Local</option></select></div>
+          <div><label class="block text-xs text-slate-400 mb-1">Detalle</label><input type="text" id="newOrderItems" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" /></div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button onclick="closeAddOrderModal()" class="px-4 py-2 rounded-xl text-sm text-slate-300 hover:bg-slate-800">Cancelar</button>
+          <button onclick="saveNewOrder()" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white">Agregar Pedido</button>
+        </div>
+      </div>
     </div>
 
-    <script>
-        const PAGO_MOVIL_CONFIG = {
-            banco: "Mercantil",
-            codigoBanco: "0105",
-            cedula: "13872769",
-            telefono: "04265204892",
-            maxAgeMinutes: 45,
-            clientViewBaseUrl: "https://carpacciostore.github.io/carpaccio-cobro/",
-            olaclickProxyUrl: "https://olaclick-carpaccio.rodolfo01mar.workers.dev"
-        };
-
-        const STORAGE_KEYS = {
-            orders: 'carpaccio_orders_list',
-            token: 'carpaccio_oc_token',
-            company: 'carpaccio_oc_company',
-            bcv: 'carpaccio_last_bcv'
-        };
-
-        const usedNoncesInSession = new Set();
-        let currentBcvRate = 0;
-        let currentBcvFechaValor = '';
-        let ordersList = [];
-        let clienteMontoRaw = "0";
-
-        function obtenerTextoBanco() {
-            return PAGO_MOVIL_CONFIG.codigoBanco
-                ? `${PAGO_MOVIL_CONFIG.codigoBanco} - ${PAGO_MOVIL_CONFIG.banco}`
-                : PAGO_MOVIL_CONFIG.banco;
-        }
-
-        function parseClientRoute() {
-            if (window.location.hash && window.location.hash.startsWith('#c=')) {
-                const raw = window.location.hash.slice(3);
-                const [bsParte] = raw.split('|');
-                return {
-                    active: true,
-                    bs: bsParte ? decodeURIComponent(bsParte) : '0',
-                    usd: '',
-                    orden: '',
-                    tasa: '',
-                    ts: 0
-                };
-            }
-
-            const params = new URLSearchParams(window.location.search);
-            if (params.get('vista') === 'cliente') {
-                return {
-                    active: true,
-                    bs: (params.get('bs') || '').trim(),
-                    usd: (params.get('usd') || '').trim(),
-                    orden: (params.get('orden') || '').trim(),
-                    tasa: (params.get('tasa') || '').trim(),
-                    ts: parseInt(params.get('ts') || '0', 10)
-                };
-            }
-
-            return { active: false };
-        }
-
-        window.addEventListener('DOMContentLoaded', () => {
-            const clientRoute = parseClientRoute();
-            if (clientRoute.active) {
-                document.getElementById('posAppView').classList.add('hidden');
-                document.getElementById('clientView').classList.remove('hidden');
-                document.title = 'Paga a Carpaccio Store';
-                initTemporaryClientView(clientRoute);
-                return;
-            }
-
-            document.getElementById('clientView').classList.add('hidden');
-            document.getElementById('posAppView').classList.remove('hidden');
-            lucide.createIcons();
-
-            try {
-                const savedOrders = JSON.parse(localStorage.getItem(STORAGE_KEYS.orders) || '[]');
-                if (Array.isArray(savedOrders)) ordersList = savedOrders;
-            } catch {
-                ordersList = [];
-            }
-
-            const proxyUrl = (PAGO_MOVIL_CONFIG.olaclickProxyUrl || '').trim();
-            const savedToken = localStorage.getItem(STORAGE_KEYS.token);
-            const savedCompany = localStorage.getItem(STORAGE_KEYS.company);
-            if (savedToken) {
-                document.getElementById('olaclickTokenInput').value = savedToken;
-            }
-            if (savedCompany) {
-                document.getElementById('olaclickCompanyInput').value = savedCompany;
-            }
-            updateConnectionUI(Boolean(proxyUrl || savedToken), Boolean(proxyUrl));
-
-            fetchBCVRate(false).then(() => {
-                renderOrders();
-            });
-        });
-
-        /* ==========================================================
-           LÓGICA DE LA VISTA DEL CLIENTE
-           ========================================================== */
-        function initTemporaryClientView(routeData) {
-            const rawBs = (routeData.bs || '').trim();
-            const rawUsd = (routeData.usd || '').trim();
-            const rawOrden = (routeData.orden || '').trim();
-            const rawTasa = (routeData.tasa || '').trim();
-            const rawTs = parseInt(routeData.ts || '0', 10);
-
-            document.getElementById('valBanco').textContent = obtenerTextoBanco();
-            document.getElementById('valCedula').textContent = PAGO_MOVIL_CONFIG.cedula;
-            document.getElementById('valTelefono').textContent = PAGO_MOVIL_CONFIG.telefono;
-
-            const nonceKey = `${rawOrden}|${rawTs}|${rawBs}`;
-            const alreadyUsed = rawTs > 0 && usedNoncesInSession.has(nonceKey);
-            if (rawTs > 0) {
-                usedNoncesInSession.add(nonceKey);
-            }
-
-            let isExpired = false;
-            if (rawTs > 0) {
-                const elapsedMinutes = (Date.now() - rawTs) / 60000;
-                if (elapsedMinutes > PAGO_MOVIL_CONFIG.maxAgeMinutes) {
-                    isExpired = true;
-                }
-            }
-
-            let normalizedBs = '';
-            let rawAmountForCopy = '0';
-            if (rawBs) {
-                const bsNum = parseFloat(rawBs.replace(',', '.'));
-                if (!isNaN(bsNum)) {
-                    rawAmountForCopy = String(bsNum);
-                    normalizedBs = bsNum.toLocaleString('es-VE', {
-                        minimumFractionDigits: bsNum % 1 === 0 ? 0 : 2,
-                        maximumFractionDigits: 2
-                    });
-                } else {
-                    rawAmountForCopy = rawBs;
-                    normalizedBs = rawBs;
-                }
-            } else if (rawUsd && rawTasa) {
-                const usdNum = parseFloat(rawUsd.replace(',', '.'));
-                const tasaNum = parseFloat(rawTasa.replace(',', '.'));
-                if (!isNaN(usdNum) && !isNaN(tasaNum) && usdNum > 0 && tasaNum > 0) {
-                    const calc = usdNum * tasaNum;
-                    rawAmountForCopy = calc.toFixed(2);
-                    normalizedBs = formatBs(calc);
-                }
-            }
-            if (!normalizedBs) normalizedBs = '0';
-            clienteMontoRaw = rawAmountForCopy;
-
-            document.getElementById('valMontoCopy').textContent = `Bs. ${normalizedBs}`;
-            if (rawUsd) {
-                const usdNum = parseFloat(rawUsd.replace(',', '.'));
-                if (!isNaN(usdNum)) {
-                    document.getElementById('valRefUsd').textContent = `Ref: $${usdNum.toFixed(2)}`;
-                }
-            }
-            if (rawOrden) {
-                document.getElementById('orderSubtitle').textContent = `Carpaccio Store • Orden #${rawOrden}`;
-            }
-
-            const pill = document.getElementById('statusPill');
-            const notice = document.getElementById('statusNotice');
-            const noticeText = document.getElementById('statusNoticeText');
-
-            if (isExpired) {
-                pill.textContent = 'Enlace vencido';
-                pill.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
-                notice.className = 'px-5 py-3 bg-rose-50 border-b border-rose-100';
-                noticeText.className = 'text-xs text-rose-800 font-medium leading-relaxed';
-                noticeText.textContent = 'Este enlace temporal superó su tiempo de vigencia. Solicita un nuevo enlace actualizado antes de pagar.';
-            } else if (alreadyUsed) {
-                pill.textContent = 'Ya consultado';
-                pill.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
-                notice.className = 'px-5 py-3 bg-amber-50 border-b border-amber-100';
-                noticeText.className = 'text-xs text-amber-900 font-medium leading-relaxed';
-                noticeText.textContent = 'Este enlace ya fue abierto anteriormente en esta sesión. Verifica que corresponda a tu pedido actual antes de transferir.';
-            }
-
-            const metaParts = [];
-            if (rawTasa) {
-                const tasaNum = parseFloat(rawTasa.replace(',', '.'));
-                const tasaDisplay = !isNaN(tasaNum) ? tasaNum.toFixed(2).replace('.', ',') : rawTasa;
-                metaParts.push(`Tasa: Bs. ${tasaDisplay}`);
-            }
-            if (rawTs > 0) {
-                const createdTime = new Date(rawTs).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
-                metaParts.push(`Generado ${createdTime}`);
-            }
-            document.getElementById('metaInfo').textContent = metaParts.join(' • ');
-        }
-
-        function notifyClientCopied(label) {
-            const el = document.getElementById('copyFeedback');
-            el.textContent = `${label} copiado.`;
-            setTimeout(() => {
-                if (el.textContent === `${label} copiado.`) el.textContent = '';
-            }, 2200);
-        }
-
-        async function writeClientText(text, label) {
-            if (navigator.clipboard && window.isSecureContext) {
-                try {
-                    await navigator.clipboard.writeText(text);
-                    notifyClientCopied(label);
-                    return;
-                } catch {}
-            }
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            try { document.execCommand('copy'); } catch {}
-            document.body.removeChild(ta);
-            notifyClientCopied(label);
-        }
-
-        function copyField(elementId, label) {
-            const text = document.getElementById(elementId).textContent.trim();
-            writeClientText(text, label);
-        }
-
-        function copyMontoRaw() {
-            writeClientText(clienteMontoRaw, 'Monto');
-        }
-
-        function copyAllData() {
-            const fullText =
-                `Destino: ${obtenerTextoBanco()}\n` +
-                `Cédula: ${PAGO_MOVIL_CONFIG.cedula}\n` +
-                `Teléfono: ${PAGO_MOVIL_CONFIG.telefono}\n` +
-                `Monto: Bs. ${clienteMontoRaw}`;
-            writeClientText(fullText, 'Todos los datos');
-        }
-
-        /* ==========================================================
-           LÓGICA DE LA APLICACIÓN DE COBRO RÁPIDO
-           ========================================================== */
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !parseClientRoute().active) {
-                closeAddOrderModal();
-                closeEditRateModal();
-            }
-        });
-
-        function handleBackdropClick(event, modalId) {
-            if (event.target.id === modalId) {
-                document.getElementById(modalId).classList.add('hidden');
-            }
-        }
-
-        function persistOrders() {
-            localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(ordersList));
-        }
-
-        function getTodayLocalDateStr() {
-            const parts = new Intl.DateTimeFormat('en-CA', {
-                timeZone: 'America/Caracas',
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit'
-            }).formatToParts(new Date());
-            const year = parts.find(p => p.type === 'year')?.value;
-            const month = parts.find(p => p.type === 'month')?.value;
-            const day = parts.find(p => p.type === 'day')?.value;
-            if (year && month && day) return `${year}-${month}-${day}`;
-
-            const now = new Date();
-            const pad = n => String(n).padStart(2, '0');
-            return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-        }
-
-        async function fetchBCVRate(showNotification = false) {
-            const btn = document.getElementById('refreshBcvBtn');
-            const dot = document.getElementById('bcvStatusDot');
-            btn.classList.add('animate-spin');
-
-            const bust = `_ts=${Date.now()}`;
-            const fetchOpts = { cache: 'no-store', headers: { 'Accept': 'application/json' } };
-
-            const sources = [
-                {
-                    label: 'BCV Oficial',
-                    url: `https://raw.githubusercontent.com/rodolfo01mar/carpaccio-cobro/bcv-data/bcv.json?${bust}`,
-                    parse: (data) => {
-                        const val = parseFloat(data?.rate);
-                        return !isNaN(val) && val > 0
-                            ? { rate: val, fecha: (data?.fechaValor || '').trim() }
-                            : null;
-                    }
-                },
-                {
-                    label: 'En vivo (DolarApi)',
-                    url: `https://ve.dolarapi.com/v1/dolares/oficial?${bust}`,
-                    parse: (data) => {
-                        const val = parseFloat(data?.promedio ?? data?.venta ?? data?.compra);
-                        return !isNaN(val) && val > 0 ? { rate: val, fecha: '' } : null;
-                    }
-                },
-                {
-                    label: 'En vivo (BCV Alt)',
-                    url: `https://pydolarve.org/api/v1/dollar?page=bcv&${bust}`,
-                    parse: (data) => {
-                        const monitor = data?.monitors?.usd;
-                        const val = parseFloat(monitor?.price);
-                        return !isNaN(val) && val > 0 ? { rate: val, fecha: '' } : null;
-                    }
-                }
-            ];
-
-            let updated = false;
-
-            for (const src of sources) {
-                try {
-                    const response = await fetch(src.url, fetchOpts);
-                    if (!response.ok) continue;
-                    const data = await response.json();
-                    const parsed = src.parse(data);
-
-                    if (parsed && parsed.rate > 0) {
-                        const previousRate = currentBcvRate;
-                        currentBcvRate = parsed.rate;
-                        currentBcvFechaValor = parsed.fecha || '';
-                        localStorage.setItem(STORAGE_KEYS.bcv, String(currentBcvRate));
-
-                        dot.classList.remove('bg-amber-400');
-                        dot.classList.add('bg-emerald-400');
-                        updateRateDisplay(src.label, currentBcvFechaValor);
-
-                        if (showNotification) {
-                            const msg = previousRate && previousRate !== currentBcvRate
-                                ? `Tasa actualizada: Bs. ${formatBs(currentBcvRate, 4)} (antes Bs. ${formatBs(previousRate, 4)})`
-                                : `Tasa BCV actualizada: Bs. ${formatBs(currentBcvRate, 4)}`;
-                            showToast(msg);
-                        }
-                        updated = true;
-                        break;
-                    }
-                } catch (err) {
-                    console.warn(`Fallo en fuente ${src.label}:`, err);
-                }
-            }
-
-            if (!updated) {
-                const cachedRate = parseFloat(localStorage.getItem(STORAGE_KEYS.bcv) || '0');
-                currentBcvRate = cachedRate > 0 ? cachedRate : 939.32;
-                dot.classList.remove('bg-emerald-400');
-                dot.classList.add('bg-amber-400');
-                updateRateDisplay('Tasa en caché (Verificar)', '');
-                if (showNotification) {
-                    showToast('No se pudo consultar una tasa nueva. Revisa conexión o ajusta manualmente.', 'warning');
-                }
-            }
-
-            btn.classList.remove('animate-spin');
-            updateQuickCalc();
-            renderOrders();
-        }
-
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && !parseClientRoute().active) {
-                fetchBCVRate(false);
-            }
-        });
-
-        function updateRateDisplay(sourceLabel, fechaValor = '') {
-            document.getElementById('bcvRateDisplay').textContent = 'Bs. ' + formatBs(currentBcvRate, 4);
-            const now = new Date();
-            const timeStr = now.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
-            const fechaPart = fechaValor ? ` • ${fechaValor}` : '';
-            document.getElementById('bcvUpdatedTime').textContent = `${sourceLabel}${fechaPart} (${timeStr})`;
-        }
-
-        function openEditRateModal() {
-            document.getElementById('manualRateInput').value = currentBcvRate;
-            document.getElementById('editRateModal').classList.remove('hidden');
-        }
-
-        function closeEditRateModal() {
-            document.getElementById('editRateModal').classList.add('hidden');
-        }
-
-        function saveManualRate() {
-            const val = parseFloat(document.getElementById('manualRateInput').value);
-            if (!val || val <= 0) {
-                showToast('Ingresa una tasa válida mayor a 0', 'warning');
-                return;
-            }
-            currentBcvRate = val;
-            localStorage.setItem(STORAGE_KEYS.bcv, currentBcvRate);
-            updateRateDisplay('Ajustada manualmente');
-            updateQuickCalc();
-            renderOrders();
-            closeEditRateModal();
-            showToast('Tasa fijada en Bs. ' + formatBs(currentBcvRate, 4));
-        }
-
-        function revealApiConfig() {
-            const section = document.getElementById('apiConfigSection');
-            const panel = document.getElementById('configPanel');
-            const chevron = document.getElementById('configChevron');
-            section.classList.remove('hidden');
-            panel.classList.remove('hidden');
-            chevron.classList.add('rotate-180');
-        }
-
-        function toggleConfigPanel() {
-            const panel = document.getElementById('configPanel');
-            const chevron = document.getElementById('configChevron');
-            panel.classList.toggle('hidden');
-            chevron.classList.toggle('rotate-180');
-        }
-
-        function clearCompanyId() {
-            document.getElementById('olaclickCompanyInput').value = '';
-            localStorage.removeItem(STORAGE_KEYS.company);
-            showToast('Company / Store ID vaciado');
-        }
-
-        function updateConnectionUI(isConnected, usesProxy = false) {
-            const statusText = document.getElementById('connectionStatusText');
-            const badge = document.getElementById('modeBadge');
-
-            if (isConnected) {
-                statusText.textContent = usesProxy
-                    ? 'Conectado centralmente para todo el equipo (vía Worker)'
-                    : 'Token configurado para sincronizar desde OlaClick';
-                statusText.className = 'text-xs text-emerald-300';
-                badge.textContent = 'API ACTIVA';
-                badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-            } else {
-                statusText.textContent = 'Sin datos de ejemplo • Carga manual o API';
-                statusText.className = 'text-xs text-slate-400';
-                badge.textContent = 'SIN DEMO';
-                badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 border border-slate-600';
-            }
-        }
-
-        function saveAndConnectOlaClick() {
-            const token = document.getElementById('olaclickTokenInput').value.trim();
-            const company = document.getElementById('olaclickCompanyInput').value.trim();
-
-            if (!token) {
-                showToast('Por favor pega tu Token de OlaClick primero', 'warning');
-                return;
-            }
-
-            localStorage.setItem(STORAGE_KEYS.token, token);
-            if (company) {
-                localStorage.setItem(STORAGE_KEYS.company, company);
-            } else {
-                localStorage.removeItem(STORAGE_KEYS.company);
-            }
-            const usesProxy = Boolean((PAGO_MOVIL_CONFIG.olaclickProxyUrl || '').trim());
-            updateConnectionUI(true, usesProxy);
-            loadOrders();
-        }
-
-        function clearOrdersList() {
-            ordersList = [];
-            persistOrders();
-            document.getElementById('apiAlertBox').classList.add('hidden');
-            renderOrders();
-            showToast('Lista de pedidos limpiada');
-        }
-
-        async function loadOrders() {
-            const refreshBtn = document.getElementById('refreshOrdersBtn');
-            const alertBox = document.getElementById('apiAlertBox');
-            const proxyUrl = (PAGO_MOVIL_CONFIG.olaclickProxyUrl || '').trim().replace(/\/+$/, '');
-            const token = (localStorage.getItem(STORAGE_KEYS.token) || '').trim();
-            const companyId = (localStorage.getItem(STORAGE_KEYS.company) || '').trim();
-
-            if (!proxyUrl && !token) {
-                showToast('No hay proxy ni token configurado. Usa "+ Nueva Orden" o la calculadora.', 'warning');
-                return;
-            }
-
-            refreshBtn.classList.add('opacity-60');
-
-            try {
-                const todayStr = getTodayLocalDateStr();
-                const params = new URLSearchParams({
-                    page: '1',
-                    per_page: '15',
-                    'filter[start_date]': todayStr,
-                    'filter[end_date]': todayStr
-                });
-                if (companyId) {
-                    params.set('company_id', companyId);
-                }
-
-                const url = proxyUrl
-                    ? `${proxyUrl}?${params.toString()}`
-                    : `https://public-api.olaclick.app/v1/orders?${params.toString()}`;
-
-                const headers = { 'Accept': 'application/json' };
-                if (!proxyUrl && token) {
-                    headers['Authorization'] = `Bearer ${token}`;
-                }
-
-                const response = await fetch(url, {
-                    method: 'GET',
-                    headers
-                });
-
-                const rawText = await response.text();
-                let parsedBody = null;
-                try {
-                    parsedBody = rawText ? JSON.parse(rawText) : null;
-                } catch {
-                    parsedBody = rawText;
-                }
-
-                if (!response.ok) {
-                    const detail = typeof parsedBody === 'object' && parsedBody !== null
-                        ? (parsedBody.detail || parsedBody.message || parsedBody.error || JSON.stringify(parsedBody))
-                        : String(parsedBody || '');
-                    throw new Error(`HTTP ${response.status}${detail ? ` — ${detail}` : ''}`);
-                }
-
-                const rawData = parsedBody;
-                const items = Array.isArray(rawData) ? rawData : (rawData?.data || rawData?.orders || []);
-
-                if (!items || items.length === 0) {
-                    alertBox.className = 'text-xs p-3 rounded-xl border bg-amber-950/60 border-amber-700 text-amber-200 block';
-                    alertBox.innerHTML = `Conexión exitosa con OlaClick, pero no hay pedidos registrados para hoy (${todayStr}).`;
-                } else {
-                    alertBox.classList.add('hidden');
-                    ordersList = items.map(order => {
-                        const rawName = order.client?.name || order.customer?.name || order.customer_name || 'Cliente';
-                        const baseUsd = parseFloat(order.total || order.amount || order.grand_total || 0) || 0;
-                        const tipUsd = parseFloat(order.total_tips || order.tip || order.tip_amount || 0) || 0;
-                        const totalUsd = Number((baseUsd + tipUsd).toFixed(2));
-
-                        const orderNum = order.daily_id ?? order.code ?? order.order_number ?? order.id ?? 'S/N';
-                        const deliveryType = mapOrderType(order.service_type || order.type || order.delivery_type || order.modality);
-                        const areaLabel = order.address?.area ? ` • ${order.address.area}` : '';
-                        const tipLabel = tipUsd > 0 ? ` • Propina: $${tipUsd.toFixed(2)}` : '';
-
-                        return {
-                            id: String(orderNum),
-                            customerName: rawName,
-                            type: deliveryType,
-                            timeAgo: formatOrderTime(order.created_at),
-                            usdAmount: totalUsd,
-                            itemsSummary: `${order.notes || 'Pedido OlaClick'}${areaLabel}${tipLabel}`
-                        };
-                    });
-                    persistOrders();
-                    renderOrders();
-                    showToast(`Se cargaron ${ordersList.length} pedidos de hoy (${todayStr})`);
-                }
-            } catch (error) {
-                console.error('Error conectando con OlaClick:', error);
-                alertBox.className = 'text-xs p-3 rounded-xl border bg-rose-950/70 border-rose-700 text-rose-200 block';
-                alertBox.innerHTML = `
-                    <strong>No se pudieron cargar las órdenes desde la API:</strong> ${error.message}<br>
-                    <span class="text-rose-300/90 mt-1 block">Si persiste, revisa el secreto <strong>OLACLICK_TOKEN</strong> en el Worker o usa <strong>+ Nueva Orden</strong>.</span>
-                `;
-            } finally {
-                renderOrders();
-                refreshBtn.classList.remove('opacity-60');
-            }
-        }
-
-        function openAddOrderModal() {
-            document.getElementById('addOrderModal').classList.remove('hidden');
-            document.getElementById('newOrderUsd').focus();
-        }
-
-        function closeAddOrderModal() {
-            document.getElementById('addOrderModal').classList.add('hidden');
-        }
-
-        function saveNewOrder() {
-            const id = (document.getElementById('newOrderId').value || '').trim() || String(ordersList.length + 1);
-            const usdAmount = parseFloat(document.getElementById('newOrderUsd').value);
-            const customerName = (document.getElementById('newOrderCustomer').value || '').trim();
-            const type = document.getElementById('newOrderType').value;
-            const itemsSummary = (document.getElementById('newOrderItems').value || '').trim() || 'Orden cargada manualmente';
-
-            if (!usdAmount || usdAmount <= 0 || !customerName) {
-                showToast('Ingresa al menos el nombre del cliente y el monto en USD ($)', 'warning');
-                return;
-            }
-
-            const nowStr = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
-            ordersList.unshift({
-                id,
-                customerName,
-                type,
-                timeAgo: nowStr,
-                usdAmount,
-                itemsSummary
-            });
-            persistOrders();
-
-            document.getElementById('newOrderId').value = '';
-            document.getElementById('newOrderUsd').value = '';
-            document.getElementById('newOrderCustomer').value = '';
-            document.getElementById('newOrderItems').value = '';
-
-            closeAddOrderModal();
-            renderOrders();
-            showToast(`Orden #${id} agregada`);
-        }
-
-        function removeOrder(index) {
-            const removed = ordersList[index];
-            ordersList.splice(index, 1);
-            persistOrders();
-            renderOrders();
-            if (removed) showToast(`Orden #${removed.id} eliminada`);
-        }
-
-        function mapOrderType(typeStr) {
-            if (!typeStr) return 'Pedido';
-            const lower = String(typeStr).toLowerCase();
-            if (lower.includes('delivery')) return 'Delivery';
-            if (lower.includes('pick') || lower.includes('take')) return 'Pick up';
-            if (lower.includes('table') || lower.includes('local') || lower.includes('dine')) return 'Local';
-            return typeStr;
-        }
-
-        function formatOrderTime(dateStr) {
-            if (!dateStr) return 'Reciente';
-            try {
-                const d = new Date(dateStr);
-                return d.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
-            } catch {
-                return 'Reciente';
-            }
-        }
-
-        function formatBs(amount, decimals = 2) {
-            if (isNaN(amount)) return (0).toLocaleString('es-VE', {
-                minimumFractionDigits: decimals,
-                maximumFractionDigits: decimals
-            });
-            return amount.toLocaleString('es-VE', {
-                minimumFractionDigits: decimals,
-                maximumFractionDigits: decimals
-            });
-        }
-
-        function formatCleanBsAmount(amount, decimals = 2) {
-            if (isNaN(amount)) return (0).toFixed(decimals).replace('.', ',');
-            return amount.toFixed(decimals).replace('.', ',');
-        }
-
-        function cleanVenezuelanPhone(phone) {
-            if (!phone) return '';
-            let digits = String(phone).replace(/\D/g, '');
-            if (digits.startsWith('0') && digits.length === 11) {
-                digits = '58' + digits.substring(1);
-            } else if (digits.length === 10 && (digits.startsWith('4') || digits.startsWith('2'))) {
-                digits = '58' + digits;
-            }
-            return digits;
-        }
-
-        function getClientBaseUrl() {
-            if (PAGO_MOVIL_CONFIG.clientViewBaseUrl && PAGO_MOVIL_CONFIG.clientViewBaseUrl.trim()) {
-                const trimmed = PAGO_MOVIL_CONFIG.clientViewBaseUrl.trim();
-                return trimmed.endsWith('/') ? trimmed : trimmed + '/';
-            }
-            const cleanCurrent = window.location.href.split('?')[0].split('#')[0];
-            if (cleanCurrent.endsWith('index.html')) {
-                return cleanCurrent.slice(0, -'index.html'.length);
-            }
-            return cleanCurrent.endsWith('/') ? cleanCurrent : cleanCurrent + '/';
-        }
-
-        function buildShortPaymentLink({ usdAmount }) {
-            const bsTotal = usdAmount * currentBcvRate;
-            const cleanBsDot = isNaN(bsTotal) ? '0.00' : bsTotal.toFixed(2);
-            const base = getClientBaseUrl();
-            return `${base}#c=${encodeURIComponent(cleanBsDot)}`;
-        }
-
-        function buildWhatsAppMessage({ usdAmount }) {
-            const bsTotal = usdAmount * currentBcvRate;
-            const cleanAmount = formatCleanBsAmount(bsTotal);
-            const enlace = buildShortPaymentLink({ usdAmount });
-
-            return `*Estos son los datos para el Pago Móvil:*\n\n` +
-                   `\u{1F4B5} Bs. ${cleanAmount}\n` +
-                   `\u{1F3E6} ${obtenerTextoBanco()}\n` +
-                   `\u{1FAA4} ${PAGO_MOVIL_CONFIG.cedula}\n` +
-                   `\u{1F4F1} ${PAGO_MOVIL_CONFIG.telefono}\n\n` +
-                   `*También puedes copiarlos más fácil aquí:*\n${enlace}`;
-        }
-
-        function updateQuickCalc() {
-            const usdVal = parseFloat(document.getElementById('quickUsdInput').value) || 0;
-            const bsVal = usdVal * currentBcvRate;
-            document.getElementById('quickBsResult').textContent = 'Bs. ' + formatBs(bsVal);
-        }
-
-        function copyQuickMessage() {
-            const usdVal = parseFloat(document.getElementById('quickUsdInput').value);
-            if (!usdVal || usdVal <= 0) {
-                showToast('Escribe primero el monto en dólares ($)', 'warning');
-                document.getElementById('quickUsdInput').focus();
-                return;
-            }
-            const msg = buildWhatsAppMessage({ usdAmount: usdVal });
-            copyToClipboard(msg);
-        }
-
-        function sendQuickWhatsAppLink() {
-            const usdVal = parseFloat(document.getElementById('quickUsdInput').value);
-            if (!usdVal || usdVal <= 0) {
-                showToast('Escribe primero el monto en dólares ($)', 'warning');
-                document.getElementById('quickUsdInput').focus();
-                return;
-            }
-            const phoneVal = document.getElementById('quickPhoneInput').value;
-            const msg = buildWhatsAppMessage({ usdAmount: usdVal });
-            openWhatsAppLink(phoneVal, msg);
-        }
-
-        function renderOrders() {
-            const container = document.getElementById('ordersContainer');
-
-            if (!ordersList || ordersList.length === 0) {
-                container.innerHTML = `
-                    <div class="bg-slate-800/50 border border-slate-700/70 rounded-2xl p-8 text-center">
-                        <p class="text-slate-400 text-sm font-medium">No hay pedidos cargados en este momento.</p>
-                        <p class="text-slate-500 text-xs mt-1">Usa <strong>+ Nueva Orden</strong>, la <strong>Calculadora Rápida</strong> abajo o sincroniza desde la API.</p>
-                    </div>
-                `;
-                return;
-            }
-
-            container.innerHTML = ordersList.map((order, index) => {
-                const bsTotal = order.usdAmount * currentBcvRate;
-                const formattedBs = formatBs(bsTotal);
-                const formattedUsd = order.usdAmount.toFixed(2);
-
-                let badgeStyle = 'bg-slate-700 text-slate-200';
-                if (order.type === 'Delivery') badgeStyle = 'bg-sky-500/20 text-sky-300 border border-sky-500/30';
-                if (order.type === 'Pick up') badgeStyle = 'bg-purple-500/20 text-purple-300 border border-purple-500/30';
-                if (order.type === 'Local') badgeStyle = 'bg-amber-500/20 text-amber-300 border border-amber-500/30';
-
-                return `
-                    <article class="bg-slate-800 border border-slate-700/90 rounded-2xl p-4 shadow-md hover:border-slate-600 transition">
-                        <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-700/70">
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <span class="font-extrabold text-white text-base">#${order.id}</span>
-                                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${badgeStyle}">${order.type}</span>
-                                    <span class="text-xs text-slate-400">• ${order.timeAgo}</span>
-                                </div>
-                                <h3 class="font-bold text-slate-100 text-base mt-1">${order.customerName}</h3>
-                                <p class="text-xs text-slate-400 mt-0.5 truncate max-w-[240px] sm:max-w-xs">${order.itemsSummary}</p>
-                            </div>
-
-                            <div class="flex items-start gap-2 ml-auto sm:ml-0">
-                                <div class="text-right bg-slate-900/90 px-3.5 py-2 rounded-xl border border-slate-700/80">
-                                    <span class="text-xs font-medium text-slate-400 block">Ref: $${formattedUsd}</span>
-                                    <span class="text-xl sm:text-2xl font-extrabold text-emerald-400 tracking-tight">Bs. ${formattedBs}</span>
-                                </div>
-                                <button onclick="removeOrder(${index})" title="Quitar orden" class="text-slate-500 hover:text-rose-400 p-1.5 rounded-lg transition">
-                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3">
-                            <button onclick="handleOrderCopy(${index})" class="bg-slate-700 hover:bg-slate-600 active:scale-95 text-white font-semibold text-sm py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition">
-                                <i data-lucide="copy" class="w-4 h-4"></i>
-                                Copiar Texto
-                            </button>
-                            <button onclick="handleOrderWhatsAppLink(${index})" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-sm py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition shadow-md">
-                                <i data-lucide="message-circle" class="w-4 h-4"></i>
-                                WhatsApp Enlace
-                            </button>
-                        </div>
-                    </article>
-                `;
-            }).join('');
-
-            lucide.createIcons();
-        }
-
-        function handleOrderCopy(index) {
-            const order = ordersList[index];
-            if (!order) return;
-            const msg = buildWhatsAppMessage({ usdAmount: order.usdAmount });
-            copyToClipboard(msg);
-        }
-
-        function handleOrderWhatsAppLink(index) {
-            const order = ordersList[index];
-            if (!order) return;
-            const msg = buildWhatsAppMessage({ usdAmount: order.usdAmount });
-            openWhatsAppLink('', msg);
-        }
-
-function isMobileOrTouchDevice() {
-    const hasTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-    const mobileUA = /Android|iPhone|iPad|iPod|Mobile|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    return Boolean(mobileUA || (hasTouch && window.innerWidth < 1024));
-}
-
-function openWhatsAppLink(rawPhone, textMessage) {
-    if (isMobileOrTouchDevice()) {
-        const cleanPhone = cleanVenezuelanPhone(rawPhone);
-        const encodedText = encodeURIComponent(textMessage);
-        const waUrl = cleanPhone
-            ? `https://wa.me/${cleanPhone}?text=${encodedText}`
-            : `https://wa.me/?text=${encodedText}`;
-        window.open(waUrl, '_blank');
-        return;
+    <div id="editRateModal" onclick="handleBackdropClick(event, 'editRateModal')" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-white text-base">Ajustar Tasa BCV (Local)</h3>
+          <button onclick="closeEditRateModal()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <input type="number" step="0.0001" id="manualRateInput" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-lg font-bold text-emerald-400" />
+        <div class="flex justify-end gap-2">
+          <button onclick="closeEditRateModal()" class="px-4 py-2 rounded-xl text-sm text-slate-300 hover:bg-slate-800">Cancelar</button>
+          <button onclick="saveManualRate()" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white">Aplicar Tasa</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
+  </div>
+
+  <script>
+    const PAGO_MOVIL_CONFIG = {
+      banco: "Mercantil",
+      codigoBanco: "0105",
+      cedula: "13872769",
+      telefono: "04265204892",
+      clientViewBaseUrl: "https://carpacciostore.github.io/carpaccio/",
+      olaclickProxyUrl: "https://olaclick-carpaccio.rodolfo01mar.workers.dev",
+      bcvJsonUrl: "https://raw.githubusercontent.com/carpacciostore/carpaccio-cobro/bcv-data/bcv.json"
+    };
+
+    const DISPATCH_SYNC_URL = `${PAGO_MOVIL_CONFIG.olaclickProxyUrl}/dispatch`;
+    const STORAGE_KEYS = {
+      orders: 'carpaccio_orders_list',
+      bcv: 'carpaccio_last_bcv',
+      dispatch: 'carpaccio_despacho_web_v1',
+      ocHidden: 'carpaccio_oc_hidden_uids',
+      tab: 'carpaccio_active_tab'
+    };
+    const SYNC_POLL_MS = 12000;
+    const DEFAULT_TITLE = 'Carpaccio Store — Cobro y Despacho';
+
+    let currentBcvRate = 0;
+    let ordersList = [];
+    let clienteMontoRaw = "0";
+    let isAlarmVisualActive = false;
+
+    const dispatchState = { mode: 'accept', sound: true, orders: [], updatedAt: 0, lastAlarm: 0, audioCtx: null };
+    let availableOcOrders = [];
+    let selectedOcUid = null;
+    let isPushingDispatch = false;
+    let isPullingDispatch = false;
+
+    function switchTab(tab) {
+      const isCobro = tab === 'cobro';
+      document.getElementById('panel-cobro').classList.toggle('hidden', !isCobro);
+      document.getElementById('panel-despacho').classList.toggle('hidden', isCobro);
+      document.getElementById('tab-cobro').className = isCobro
+        ? 'py-2 px-3 rounded-lg text-xs sm:text-sm font-black flex items-center justify-center gap-2 bg-emerald-600 text-white transition'
+        : 'py-2 px-3 rounded-lg text-xs sm:text-sm font-black flex items-center justify-center gap-2 text-slate-300 hover:bg-slate-900 transition';
+      document.getElementById('tab-despacho').className = !isCobro
+        ? 'py-2 px-3 rounded-lg text-xs sm:text-sm font-black flex items-center justify-center gap-2 bg-rose-600 text-white transition'
+        : 'py-2 px-3 rounded-lg text-xs sm:text-sm font-black flex items-center justify-center gap-2 text-slate-300 hover:bg-slate-900 transition';
+      try { sessionStorage.setItem(STORAGE_KEYS.tab, tab); } catch (_) {}
+      updateAlarmVisuals(isAlarmVisualActive);
+      lucide.createIcons();
     }
 
-    copyToClipboard(
-        textMessage,
-        'Datos copiados al portapapeles (modo PC).'
-    );
-}
+    function updateAlarmVisuals(active) {
+      isAlarmVisualActive = active;
+      const badge = document.getElementById('tab-dispatch-badge');
+      const soundBtn = document.getElementById('btn-sound');
+      const tabDespacho = document.getElementById('tab-despacho');
+      if (badge) badge.classList.toggle('alarm-active', active);
+      if (tabDespacho) tabDespacho.classList.toggle('ring-2', active);
+      if (tabDespacho) tabDespacho.classList.toggle('ring-red-500', active);
+      if (soundBtn && active) {
+        soundBtn.classList.add('alarm-active');
+      } else if (soundBtn) {
+        soundBtn.classList.remove('alarm-active');
+        syncSoundButton();
+      }
+      document.title = active ? '¡PEDIR MOTORIZADO! — Carpaccio Store' : DEFAULT_TITLE;
+    }
 
-        async function copyToClipboard(text, successMsg = '¡Mensaje copiado! Listo para pegar en WhatsApp.') {
-            if (navigator.clipboard && window.isSecureContext) {
-                try {
-                    await navigator.clipboard.writeText(text);
-                    showToast(successMsg);
-                    return;
-                } catch {
-                    // Continúa al respaldo con textarea
-                }
-            }
-
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            textarea.style.position = 'fixed';
-            textarea.style.opacity = '0';
-            document.body.appendChild(textarea);
-            textarea.select();
-            try {
-                document.execCommand('copy');
-                showToast(successMsg);
-            } catch {
-                showToast('No se pudo copiar automáticamente.', 'warning');
-            }
-            document.body.removeChild(textarea);
+    function unlockAudio() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!dispatchState.audioCtx && AC) dispatchState.audioCtx = new AC();
+        if (dispatchState.audioCtx && dispatchState.audioCtx.state === 'suspended') {
+          dispatchState.audioCtx.resume();
         }
+      } catch (_) {}
+    }
 
-        function showToast(message, type = 'success') {
-            const container = document.getElementById('toastContainer');
-            const bgClass = type === 'warning'
-                ? 'bg-amber-600 text-white border-amber-400'
-                : 'bg-emerald-600 text-white border-emerald-400';
+    function triggerHardAlarm() {
+      if (!dispatchState.sound) return;
+      const now = Date.now();
+      if (now - dispatchState.lastAlarm < 2500) return;
+      dispatchState.lastAlarm = now;
+      unlockAudio();
+      try { if (navigator.vibrate) navigator.vibrate([350, 120, 350, 120, 500]); } catch (_) {}
+      try {
+        if (!dispatchState.audioCtx) return;
+        const t = dispatchState.audioCtx.currentTime;
+        [1046.5, 1318.5, 1568].forEach((freq, i) => {
+          const osc = dispatchState.audioCtx.createOscillator(), gain = dispatchState.audioCtx.createGain();
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(freq, t + i * 0.24);
+          gain.gain.setValueAtTime(0.45, t + i * 0.24); gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.24 + 0.22);
+          osc.connect(gain); gain.connect(dispatchState.audioCtx.destination);
+          osc.start(t + i * 0.24); osc.stop(t + i * 0.24 + 0.23);
+        });
+      } catch (_) {}
+    }
 
-            const toast = document.createElement('div');
-            toast.className = `toast-enter px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-2 ${bgClass}`;
-            toast.textContent = message;
+    function obtenerTextoBanco() { return `${PAGO_MOVIL_CONFIG.codigoBanco} - ${PAGO_MOVIL_CONFIG.banco}`; }
+    function parseClientRoute() {
+      if (window.location.hash && window.location.hash.startsWith('#c=')) {
+        return { active: true, bs: decodeURIComponent(window.location.hash.slice(3).split('|')[0] || '0') };
+      }
+      const p = new URLSearchParams(window.location.search);
+      return p.get('vista') === 'cliente' ? { active: true, bs: (p.get('bs') || '').trim() } : { active: false };
+    }
+    function initTemporaryClientView(routeData) {
+      document.getElementById('valBanco').textContent = obtenerTextoBanco();
+      document.getElementById('valCedula').textContent = PAGO_MOVIL_CONFIG.cedula;
+      document.getElementById('valTelefono').textContent = PAGO_MOVIL_CONFIG.telefono;
+      const n = parseFloat(String(routeData.bs || '0').replace(',', '.'));
+      clienteMontoRaw = isNaN(n) ? '0' : String(n);
+      document.getElementById('valMontoCopy').textContent = `Bs. ${(isNaN(n) ? 0 : n).toLocaleString('es-VE', { minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
+    }
+    function notifyClientCopied(label) { const el = document.getElementById('copyFeedback'); el.textContent = `${label} copiado.`; setTimeout(() => { if (el.textContent === `${label} copiado.`) el.textContent = ''; }, 2200); }
+    async function writeClientText(text, label) { try { await navigator.clipboard.writeText(text); notifyClientCopied(label); } catch (_) {} }
+    function copyField(id, label) { writeClientText(document.getElementById(id).textContent.trim(), label); }
+    function copyMontoRaw() { writeClientText(clienteMontoRaw, 'Monto'); }
+    function copyAllData() { writeClientText(`Destino: ${obtenerTextoBanco()}\nCédula: ${PAGO_MOVIL_CONFIG.cedula}\nTeléfono: ${PAGO_MOVIL_CONFIG.telefono}\nMonto: Bs. ${clienteMontoRaw}`, 'Todos los datos'); }
 
-            container.innerHTML = '';
-            container.appendChild(toast);
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function fmt12(d) { if (!(d instanceof Date) || isNaN(d.getTime())) return '--:--'; const h = d.getHours(), m = pad2(d.getMinutes()); return `${pad2(h % 12 || 12)}:${m} ${h >= 12 ? 'PM' : 'AM'}`; }
+    function fmtClock(d) { const h = d.getHours(), m = pad2(d.getMinutes()), s = pad2(d.getSeconds()); return `${pad2(h % 12 || 12)}:${m}:${s} ${h >= 12 ? 'PM' : 'AM'}`; }
+    function getCaracasDateOffsetStr(offset = 0) {
+      const base = new Date(Date.now() + offset * 86400000);
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(base);
+      return `${parts.find(p => p.type === 'year')?.value}-${parts.find(p => p.type === 'month')?.value}-${parts.find(p => p.type === 'day')?.value}`;
+    }
+    function getCaracasTodayStr() { return getCaracasDateOffsetStr(0); }
+    function formatCaracasDateTimeParts(raw) {
+      if (!raw) return null; const d = new Date(raw); if (isNaN(d.getTime())) return null;
+      return {
+        dateStr: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d),
+        shortDate: new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', day: '2-digit', month: '2-digit' }).format(d),
+        time12: fmt12(d),
+        time24: new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Caracas', hour: '2-digit', minute: '2-digit', hour12: false }).format(d)
+      };
+    }
+    function formatBs(amount, decimals = 2) { return (isNaN(amount) ? 0 : amount).toLocaleString('es-VE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }); }
+    function formatCleanBsAmount(amount) { return (isNaN(amount) ? 0 : amount).toFixed(2).replace('.', ','); }
 
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transition = 'opacity 0.3s ease';
-                setTimeout(() => {
-                    if (container.contains(toast)) container.removeChild(toast);
-                }, 300);
-            }, 3000);
+    function persistOrders() { localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(ordersList)); }
+    function handleBackdropClick(e, id) { if (e.target.id === id) document.getElementById(id).classList.add('hidden'); }
+    function openEditRateModal() { document.getElementById('manualRateInput').value = currentBcvRate; document.getElementById('editRateModal').classList.remove('hidden'); }
+    function closeEditRateModal() { document.getElementById('editRateModal').classList.add('hidden'); }
+    function saveManualRate() {
+      const val = parseFloat(document.getElementById('manualRateInput').value);
+      if (!val || val <= 0) return showToast('Tasa inválida', 'warning');
+      currentBcvRate = val; localStorage.setItem(STORAGE_KEYS.bcv, String(val));
+      updateRateDisplay('Manual (local)'); updateQuickCalc(); renderOrders(); closeEditRateModal();
+    }
+    function updateRateDisplay(label, fecha = '') {
+      document.getElementById('bcvRateDisplay').textContent = 'Bs. ' + formatBs(currentBcvRate, 4);
+      document.getElementById('bcvUpdatedTime').textContent = `${label}${fecha ? ' • ' + fecha : ''}`;
+    }
+
+    async function fetchBCVRate(showNotification = false) {
+      const btn = document.getElementById('refreshBcvBtn'); btn?.classList.add('animate-spin');
+      const bust = `_ts=${Date.now()}`;
+      const sources = [
+        { label: 'BCV Oficial', url: `${PAGO_MOVIL_CONFIG.bcvJsonUrl}?${bust}`, parse: d => (parseFloat(d?.rate) > 0 ? { rate: parseFloat(d.rate), fecha: (d?.fechaValor || '').trim() } : null) },
+        { label: 'DolarApi', url: `https://ve.dolarapi.com/v1/dolares/oficial?${bust}`, parse: d => (parseFloat(d?.promedio ?? d?.venta) > 0 ? { rate: parseFloat(d.promedio ?? d.venta), fecha: '' } : null) },
+        { label: 'PyDolarVE', url: `https://pydolarve.org/api/v1/dollar?page=bcv&${bust}`, parse: d => (parseFloat(d?.monitors?.usd?.price) > 0 ? { rate: parseFloat(d.monitors.usd.price), fecha: '' } : null) }
+      ];
+      let ok = false;
+      for (const s of sources) {
+        try {
+          const r = await fetch(s.url, { cache: 'no-store' }); if (!r.ok) continue;
+          const p = s.parse(await r.json());
+          if (p) { currentBcvRate = p.rate; localStorage.setItem(STORAGE_KEYS.bcv, String(p.rate)); updateRateDisplay(s.label, p.fecha); ok = true; if (showNotification) showToast(`Tasa: Bs. ${formatBs(p.rate, 4)}`); break; }
+        } catch (_) {}
+      }
+      if (!ok) { currentBcvRate = parseFloat(localStorage.getItem(STORAGE_KEYS.bcv) || '0') || 947.4028; updateRateDisplay('Caché'); }
+      btn?.classList.remove('animate-spin'); updateQuickCalc(); renderOrders();
+    }
+
+    function mapOrderType(t) {
+      const l = String(t || '').toLowerCase();
+      if (l.includes('delivery')) return 'Delivery';
+      if (l.includes('pick') || l.includes('take')) return 'Pick up';
+      if (l.includes('table') || l.includes('local') || l.includes('dine')) return 'Local';
+      return t || 'Pedido';
+    }
+    function formatOrderTime(s) { if (!s) return 'Reciente'; try { return new Date(s).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }); } catch (_) { return 'Reciente'; } }
+
+    async function loadOrders() {
+      const btn = document.getElementById('refreshOrdersBtn'); btn?.classList.add('opacity-60');
+      try {
+        const today = getCaracasTodayStr();
+        const params = new URLSearchParams({ page: '1', per_page: '25', 'filter[start_date]': today, 'filter[end_date]': today });
+        const r = await fetch(`${PAGO_MOVIL_CONFIG.olaclickProxyUrl}?${params.toString()}`, { headers: { Accept: 'application/json' } });
+        if (r.ok) {
+          const data = await r.json();
+          const items = Array.isArray(data) ? data : (data?.data || data?.orders || []);
+          if (items.length) {
+            ordersList = items.map(o => ({
+              id: String(o.daily_id ?? o.code ?? o.order_number ?? o.id ?? 'S/N'),
+              customerName: o.client?.name || o.customer?.name || o.customer_name || 'Cliente',
+              type: mapOrderType(o.service_type || o.type || o.delivery_type),
+              timeAgo: formatOrderTime(o.created_at),
+              usdAmount: Number(((parseFloat(o.total || o.amount || o.grand_total || 0) || 0) + (parseFloat(o.total_tips || o.tip || o.tip_amount || 0) || 0)).toFixed(2)),
+              itemsSummary: `${o.notes || 'Pedido OlaClick'}${o.address?.area ? ' • ' + o.address.area : ''}`
+            }));
+            persistOrders();
+          }
         }
-    </script>
+      } catch (_) {}
+      renderOrders(); btn?.classList.remove('opacity-60');
+    }
+
+    function openAddOrderModal() { document.getElementById('addOrderModal').classList.remove('hidden'); }
+    function closeAddOrderModal() { document.getElementById('addOrderModal').classList.add('hidden'); }
+    function saveNewOrder() {
+      const usdAmount = parseFloat(document.getElementById('newOrderUsd').value);
+      const customerName = document.getElementById('newOrderCustomer').value.trim();
+      if (!usdAmount || usdAmount <= 0 || !customerName) return showToast('Completa cliente y monto', 'warning');
+      ordersList.unshift({ id: document.getElementById('newOrderId').value.trim() || String(ordersList.length + 1), customerName, type: document.getElementById('newOrderType').value, timeAgo: new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }), usdAmount, itemsSummary: document.getElementById('newOrderItems').value.trim() || 'Orden manual' });
+      persistOrders(); closeAddOrderModal(); renderOrders();
+    }
+    function removeOrder(i) { ordersList.splice(i, 1); persistOrders(); renderOrders(); }
+    function buildShortPaymentLink({ usdAmount }) { return `${PAGO_MOVIL_CONFIG.clientViewBaseUrl}#c=${encodeURIComponent((usdAmount * currentBcvRate).toFixed(2))}`; }
+    function buildWhatsAppMessage({ usdAmount }) {
+      const bsTotal = usdAmount * currentBcvRate;
+      return `*Estos son los datos para el Pago Móvil:*\n\n💵 Bs. ${formatCleanBsAmount(bsTotal)}\n🏦 ${obtenerTextoBanco()}\n🪪 ${PAGO_MOVIL_CONFIG.cedula}\n📱 ${PAGO_MOVIL_CONFIG.telefono}\n\n*También puedes copiarlos más fácil aquí:*\n${buildShortPaymentLink({ usdAmount })}`;
+    }
+    function updateQuickCalc() { const usd = parseFloat(document.getElementById('quickUsdInput').value) || 0; document.getElementById('quickBsResult').textContent = 'Bs. ' + formatBs(usd * currentBcvRate); }
+    function copyQuickMessage() { const usd = parseFloat(document.getElementById('quickUsdInput').value); if (!usd || usd <= 0) return showToast('Escribe el monto en USD', 'warning'); copyToClipboard(buildWhatsAppMessage({ usdAmount: usd })); }
+    function sendQuickWhatsAppLink() { const usd = parseFloat(document.getElementById('quickUsdInput').value); if (!usd || usd <= 0) return showToast('Escribe el monto en USD', 'warning'); openWhatsAppLink(document.getElementById('quickPhoneInput').value, buildWhatsAppMessage({ usdAmount: usd })); }
+    function renderOrders() {
+      const el = document.getElementById('ordersContainer');
+      if (!ordersList.length) { el.innerHTML = '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-sm">No hay pedidos cargados. Usa <strong>Nueva Orden</strong>, <strong>Actualizar</strong> o la calculadora abajo.</div>'; return; }
+      el.innerHTML = ordersList.map((o, i) => `
+        <article class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-800">
+            <div><div class="flex items-center gap-2"><span class="font-extrabold text-white">#${o.id}</span><span class="text-xs px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300">${o.type}</span><span class="text-xs text-slate-400">• ${o.timeAgo}</span></div><h3 class="font-bold text-white mt-1">${o.customerName}</h3><p class="text-xs text-slate-400">${o.itemsSummary}</p></div>
+            <div class="flex items-start gap-2"><div class="text-right bg-slate-950 px-3 py-2 rounded-xl border border-slate-800"><span class="text-xs text-slate-400 block">Ref: $${o.usdAmount.toFixed(2)}</span><span class="text-xl font-extrabold text-emerald-400 tabular-nums">Bs. ${formatBs(o.usdAmount * currentBcvRate)}</span></div><button onclick="removeOrder(${i})" class="text-slate-500 hover:text-rose-400 p-1.5"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button onclick="copyToClipboard(buildWhatsAppMessage({ usdAmount: ordersList[${i}].usdAmount }))" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm py-2.5 rounded-xl">Copiar Texto</button>
+            <button onclick="openWhatsAppLink('', buildWhatsAppMessage({ usdAmount: ordersList[${i}].usdAmount }))" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm py-2.5 rounded-xl">WhatsApp Enlace</button>
+          </div>
+        </article>
+      `).join('');
+      lucide.createIcons();
+    }
+    function openWhatsAppLink(rawPhone, msg) {
+      const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+      if (mobile) { const digits = String(rawPhone || '').replace(/\D/g, '').replace(/^0(\d{10})$/, '58$1'); window.open(digits ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank'); return; }
+      copyToClipboard(msg, 'Datos copiados al portapapeles (modo PC).');
+    }
+    async function copyToClipboard(text, msg = '¡Mensaje copiado!') { try { await navigator.clipboard.writeText(text); showToast(msg); } catch (_) {} }
+    function showToast(msg, type = 'success') { const c = document.getElementById('toastContainer'); const d = document.createElement('div'); d.className = `toast-enter px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold ${type === 'warning' ? 'bg-amber-600 border-amber-400 text-white' : 'bg-emerald-600 border-emerald-400 text-white'}`; d.textContent = msg; c.innerHTML = ''; c.appendChild(d); setTimeout(() => d.remove(), 3000); }
+
+    function setKvPill(text, tone = 'neutral') {
+      const p = document.getElementById('kv-sync-pill'); if (!p) return; p.textContent = text;
+      p.className = tone === 'ok' ? 'text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : tone === 'warn' ? 'text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+    }
+    function sanitizeOrdersList(list) { return Array.isArray(list) ? list.map(o => ({ ...o, name: String(o.name || '').replace(/^#[^·]+·\s*/, '') })) : []; }
+    function saveDispatchLocal() { try { localStorage.setItem(STORAGE_KEYS.dispatch, JSON.stringify({ orders: dispatchState.orders, sound: dispatchState.sound, updatedAt: dispatchState.updatedAt })); } catch (_) {} }
+    function saveDispatchAndSync() { dispatchState.updatedAt = Date.now(); saveDispatchLocal(); pushDispatchToServer(); }
+    async function pushDispatchToServer() {
+      if (isPushingDispatch) return; isPushingDispatch = true; setKvPill('SYNC: GUARDANDO...', 'warn');
+      try {
+        const r = await fetch(DISPATCH_SYNC_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orders: dispatchState.orders, sound: dispatchState.sound, updatedAt: dispatchState.updatedAt }) });
+        if (!r.ok) throw new Error(); const data = await r.json();
+        if (typeof data.updatedAt === 'number' && data.updatedAt > 0) { dispatchState.updatedAt = data.updatedAt; saveDispatchLocal(); }
+        setKvPill('SYNC: KV OK', 'ok');
+      } catch (_) { setKvPill('SYNC: LOCAL', 'warn'); } finally { isPushingDispatch = false; }
+    }
+    async function pullDispatchFromServer() {
+      if (isPushingDispatch || isPullingDispatch) return; isPullingDispatch = true;
+      try {
+        const r = await fetch(`${DISPATCH_SYNC_URL}?_t=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) throw new Error();
+        const data = await r.json(); const remote = sanitizeOrdersList(data?.orders); const remoteUpdated = Number(data?.updatedAt) || 0;
+        if (remoteUpdated > dispatchState.updatedAt || (remoteUpdated === 0 && remote.length && JSON.stringify(remote) !== JSON.stringify(dispatchState.orders))) {
+          dispatchState.orders = remote; dispatchState.updatedAt = remoteUpdated || Date.now();
+          if (typeof data?.sound === 'boolean') { dispatchState.sound = data.sound; syncSoundButton(); }
+          saveDispatchLocal(); renderDispatch();
+        }
+        setKvPill('SYNC: KV OK', 'ok');
+      } catch (_) { setKvPill('SYNC: LOCAL', 'warn'); } finally { isPullingDispatch = false; }
+    }
+    function loadDispatchLocal() {
+      try { const p = JSON.parse(localStorage.getItem(STORAGE_KEYS.dispatch) || '{}'); if (Array.isArray(p.orders)) dispatchState.orders = sanitizeOrdersList(p.orders); if (typeof p.sound === 'boolean') dispatchState.sound = p.sound; if (typeof p.updatedAt === 'number') dispatchState.updatedAt = p.updatedAt; } catch (_) {}
+    }
+    function syncSoundButton() {
+      const b = document.getElementById('btn-sound'); if (!b) return;
+      b.textContent = dispatchState.sound ? 'ALARMA ON' : 'SILENCIO';
+      b.className = dispatchState.sound ? 'px-3 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-black transition' : 'px-3 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-black transition';
+    }
+    function setNow() { const now = new Date(); const dEl = document.getElementById('inp-date'); if (dEl && !dEl.value) dEl.value = getCaracasTodayStr(); document.getElementById('inp-time').value = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`; updatePreview(); }
+    function parseTime(str, isTarget) {
+      const now = new Date(), dateStr = (document.getElementById('inp-date')?.value || getCaracasTodayStr()).trim(), [y, m, d] = dateStr.split('-').map(Number), [hh, mm] = (str || '').split(':').map(Number);
+      const dt = new Date(y || now.getFullYear(), (m || (now.getMonth() + 1)) - 1, d || now.getDate(), isNaN(hh) ? now.getHours() : hh, isNaN(mm) ? now.getMinutes() : mm, 0, 0);
+      if (dateStr === getCaracasTodayStr() && isTarget && dt.getTime() < now.getTime() - 2 * 3600000) dt.setDate(dt.getDate() + 1);
+      return dt;
+    }
+    function calcTimes() { const prep = parseInt(document.getElementById('inp-prep').value, 10) || 45, lead = parseInt(document.getElementById('inp-lead').value, 10) || 15, readyDate = dispatchState.mode === 'target' ? parseTime(document.getElementById('inp-time').value, true) : new Date(parseTime(document.getElementById('inp-time').value, false).getTime() + prep * 60000); return { readyDate, reqDate: new Date(readyDate.getTime() - lead * 60000) }; }
+    function updatePreview() { const { readyDate, reqDate } = calcTimes(); document.getElementById('prev-ready').textContent = fmt12(readyDate); document.getElementById('prev-req').textContent = fmt12(reqDate); }
+    function setMode(m) {
+      dispatchState.mode = m; const isTarget = m === 'target';
+      document.getElementById('mode-target').className = isTarget ? 'px-3 py-1 rounded-lg text-xs font-extrabold bg-amber-500 text-slate-950' : 'px-3 py-1 rounded-lg text-xs font-extrabold bg-slate-800 text-amber-300';
+      document.getElementById('mode-accept').className = !isTarget ? 'px-3 py-1 rounded-lg text-xs font-extrabold bg-rose-600 text-white' : 'px-3 py-1 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-300';
+      document.getElementById('lbl-time').textContent = isTarget ? 'Hora programada de salida' : 'Hora de aceptación';
+      document.getElementById('box-prep').classList.toggle('hidden', isTarget); updatePreview();
+    }
+    function addOrder() {
+      unlockAudio();
+      const { readyDate, reqDate } = calcTimes(); const matchedOc = selectedOcUid ? availableOcOrders.find(oc => oc.uid === selectedOcUid) : null;
+      dispatchState.orders.unshift({ id: `${Date.now()}_${Math.floor(Math.random() * 1000)}`, sourceUid: matchedOc ? matchedOc.uid : undefined, name: document.getElementById('inp-name').value.trim() || `Pedido #${dispatchState.orders.length + 1}`, readyTs: readyDate.getTime(), reqTs: reqDate.getTime(), done: false });
+      selectedOcUid = null; document.getElementById('inp-name').value = ''; document.getElementById('manual-panel').open = false;
+      saveDispatchAndSync(); renderDispatch();
+    }
+    function markDone(id) { const o = dispatchState.orders.find(x => x.id === id); if (o) o.done = true; saveDispatchAndSync(); renderDispatch(); }
+    function removeDispatchOrder(id) { dispatchState.orders = dispatchState.orders.filter(x => x.id !== id); saveDispatchAndSync(); renderDispatch(); }
+
+    function isClosedOcStatus(raw) { const s = String(raw.status ?? raw.order_status ?? raw.state ?? '').toLowerCase(); return raw.closed === true || raw.completed === true || raw.archived === true || ['closed', 'cerrado', 'completed', 'completado', 'delivered', 'entregado', 'cancelled', 'cancelado', 'finished', 'finalizado', 'archived', 'despachado'].some(k => s.includes(k)); }
+    function getHiddenOcUids() { try { return new Set(JSON.parse(localStorage.getItem(STORAGE_KEYS.ocHidden) || '[]')); } catch (_) { return new Set(); } }
+    function hideOcOrder(encodedUid) { const h = getHiddenOcUids(); h.add(decodeURIComponent(encodedUid)); try { localStorage.setItem(STORAGE_KEYS.ocHidden, JSON.stringify(Array.from(h))); } catch (_) {} renderOcOrdersList(); }
+    function normalizeOcItem(raw) {
+      const customerName = raw.customerName || raw.client?.name || raw.customer?.name || raw.customer_name || 'Cliente', orderNum = String(raw.daily_id ?? raw.order_number ?? raw.code ?? raw.id ?? ''), type = raw.type || mapOrderType(raw.service_type || raw.delivery_type), area = raw.area || raw.address?.area || '', createdAt = raw.createdAt || raw.created_at || '', scheduledRaw = raw.scheduled_at || raw.scheduledAt || raw.delivery?.scheduled_at || '', todayStr = getCaracasTodayStr(), createdParts = formatCaracasDateTimeParts(createdAt), schedParts = formatCaracasDateTimeParts(scheduledRaw), isFutureScheduled = Boolean(schedParts && schedParts.dateStr > todayStr), rawTotal = raw.total ?? raw.amount ?? null, totalLabel = (rawTotal !== null && rawTotal !== '' && !isNaN(Number(rawTotal))) ? `$${Number(rawTotal).toFixed(2)}` : '', closed = Boolean(raw.closed) || isClosedOcStatus(raw), whenBadge = schedParts ? `${schedParts.dateStr === todayStr ? 'Hoy' : schedParts.shortDate} · ${schedParts.time12}` : (createdParts ? `${createdParts.dateStr === todayStr ? 'Hoy' : createdParts.shortDate} · ${createdParts.time12}` : 'Hoy');
+      return { uid: `${orderNum}__${customerName}__${scheduledRaw || createdAt}`, id: orderNum, customerName, type, area, schedParts, isFutureScheduled, whenBadge, totalLabel, closed };
+    }
+    function renderOcOrdersList() {
+      const wrap = document.getElementById('oc-orders-wrap'); if (!wrap) return; const onlyDelivery = document.getElementById('chk-only-delivery')?.checked ?? true, hidden = getHiddenOcUids(), dispatched = new Set(dispatchState.orders.filter(o => o.sourceUid).map(o => o.sourceUid));
+      const list = availableOcOrders.filter(o => !o.closed && !hidden.has(o.uid) && !dispatched.has(o.uid) && (!onlyDelivery || String(o.type).toLowerCase() === 'delivery'));
+      if (!list.length) { wrap.innerHTML = '<div class="col-span-full bg-slate-950/70 border border-dashed border-slate-800 rounded-xl p-3 text-center text-xs text-slate-400">No hay pedidos pendientes por gestionar en OlaClick.</div>'; return; }
+      wrap.innerHTML = list.map(oc => `<div class="bg-slate-950 border ${oc.isFutureScheduled ? 'border-amber-500/40' : 'border-slate-800'} rounded-xl p-3 flex items-center justify-between gap-2"><div class="min-w-0"><div class="flex items-center gap-1.5 text-[11px] font-bold flex-wrap"><span class="text-sky-400 uppercase">${oc.type}</span><span class="${oc.isFutureScheduled ? 'text-amber-300 font-black' : 'text-slate-400'}">• ${oc.whenBadge}</span>${oc.id ? `<span class="text-slate-400">• #${oc.id}</span>` : ''}${oc.totalLabel ? `<span class="text-slate-400">• ${oc.totalLabel}</span>` : ''}</div><div class="text-sm font-extrabold text-white truncate">${oc.customerName}${oc.area ? ' (' + oc.area + ')' : ''}</div></div><div class="flex items-center gap-1.5 shrink-0"><button type="button" onclick="importOcOrderToDispatch('${encodeURIComponent(oc.uid)}')" class="px-3 py-2 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-500 text-white">PEDIR MOTORIZADO</button><button type="button" onclick="hideOcOrder('${encodeURIComponent(oc.uid)}')" class="px-2 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">X</button></div></div>`).join('');
+    }
+    function importOcOrderToDispatch(encodedUid) {
+      const oc = availableOcOrders.find(x => x.uid === decodeURIComponent(encodedUid)); if (!oc) return; selectedOcUid = oc.uid; document.getElementById('manual-panel').open = true;
+      const tag = [oc.id ? `#${oc.id}` : '', oc.whenBadge].filter(Boolean).join(' · ');
+      document.getElementById('inp-name').value = `${oc.customerName}${oc.area ? ' (' + oc.area + ')' : ''}${tag ? ' [' + tag + ']' : ''}`;
+      document.getElementById('inp-date').value = oc.isFutureScheduled && oc.schedParts?.dateStr ? oc.schedParts.dateStr : getCaracasTodayStr();
+      if (oc.schedParts?.time24) { setMode('target'); document.getElementById('inp-time').value = oc.schedParts.time24; } updatePreview();
+    }
+    async function syncOrdersFromOlaClick() {
+      const btn = document.getElementById('btn-sync-olaclick'); btn?.classList.add('opacity-60');
+      try {
+        const startDate = getCaracasDateOffsetStr(-7), endDate = getCaracasDateOffsetStr(30), params = new URLSearchParams({ page: '1', per_page: '50', 'filter[start_date]': startDate, 'filter[end_date]': endDate });
+        const r = await fetch(`${PAGO_MOVIL_CONFIG.olaclickProxyUrl}?${params.toString()}`, { headers: { Accept: 'application/json' } }); if (!r.ok) throw new Error();
+        const data = await r.json(); availableOcOrders = (Array.isArray(data) ? data : (data?.data || data?.orders || [])).map(normalizeOcItem);
+        const closedUids = new Set(availableOcOrders.filter(o => o.closed).map(o => o.uid));
+        if (closedUids.size) { const prev = dispatchState.orders.length; dispatchState.orders = dispatchState.orders.filter(o => !o.sourceUid || !closedUids.has(o.sourceUid)); if (dispatchState.orders.length !== prev) { saveDispatchAndSync(); renderDispatch(); } }
+        document.getElementById('oc-sync-status').textContent = `Sincronizado (${availableOcOrders.filter(o => !o.closed).length} abiertos · ${startDate} a ${endDate})`;
+      } catch (_) {} renderOcOrdersList(); btn?.classList.remove('opacity-60');
+    }
+
+    function renderDispatch() {
+      const wrap = document.getElementById('orders-wrap'), pending = dispatchState.orders.filter(o => !o.done);
+      document.getElementById('count-active').textContent = pending.length; document.getElementById('tab-dispatch-badge').textContent = pending.length;
+      if (!dispatchState.orders.length) { wrap.innerHTML = '<div class="col-span-full bg-slate-900/60 border border-dashed border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-sm">Sin pedidos en despacho aún.</div>'; updateAlarmVisuals(false); renderOcOrdersList(); return; }
+      const nowMs = Date.now(), todayStr = getCaracasTodayStr(); let alarmNeeded = false;
+      wrap.innerHTML = dispatchState.orders.map(o => {
+        const reqParts = formatCaracasDateTimeParts(o.reqTs), isFuture = Boolean(reqParts && reqParts.dateStr > todayStr), diff = o.reqTs - nowMs;
+        if (!o.done && !isFuture && diff <= 0) alarmNeeded = true;
+        const minsLeft = Math.ceil(Math.abs(diff) / 60000), statusText = o.done ? 'MOTORIZADO PEDIDO' : (isFuture ? `PROGRAMADO ${reqParts.shortDate}` : (diff <= 0 ? `¡PEDIR YA! (hace ${minsLeft}m)` : `Faltan ~${minsLeft} min`)), datePrefix = (reqParts && reqParts.dateStr !== todayStr) ? `${reqParts.shortDate} · ` : '';
+        return `<div class="border-2 ${o.done ? 'bg-slate-900/60 border-slate-800 opacity-75' : (isFuture ? 'bg-slate-900 border-amber-500/50' : (diff <= 0 ? 'bg-red-950/70 border-red-500' : 'bg-slate-900 border-emerald-500/50'))} rounded-2xl p-4 space-y-3"><div class="flex items-center justify-between gap-2"><div><span class="text-[11px] font-black uppercase ${o.done ? 'text-sky-400' : (isFuture ? 'text-amber-300' : (diff <= 0 ? 'text-red-300' : 'text-emerald-400'))}">${statusText}</span><h3 class="text-base font-black text-white">${o.name}</h3></div><button type="button" onclick="removeDispatchOrder('${o.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs text-slate-300 font-bold">X</button></div><div class="flex justify-between text-xs bg-slate-950/80 p-2.5 rounded-xl"><span>Pedir: <strong class="text-amber-400 tabular-nums">${datePrefix}${fmt12(new Date(o.reqTs))}</strong></span><span>Sale: <strong class="text-slate-200 tabular-nums">${datePrefix}${fmt12(new Date(o.readyTs))}</strong></span></div>${!o.done ? `<button type="button" onclick="markDone('${o.id}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs">MARCAR MOTORIZADO PEDIDO</button>` : ''}</div>`;
+      }).join('');
+      updateAlarmVisuals(alarmNeeded && dispatchState.sound);
+      if (alarmNeeded) triggerHardAlarm();
+      renderOcOrdersList();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const route = parseClientRoute();
+      if (route.active) { document.getElementById('posAppView').classList.add('hidden'); document.getElementById('clientView').classList.remove('hidden'); initTemporaryClientView(route); return; }
+      lucide.createIcons();
+      try { ordersList = JSON.parse(localStorage.getItem(STORAGE_KEYS.orders) || '[]') || []; } catch (_) { ordersList = []; }
+      loadDispatchLocal(); syncSoundButton(); setNow(); renderDispatch();
+      try { switchTab(sessionStorage.getItem(STORAGE_KEYS.tab) || 'cobro'); } catch (_) { switchTab('cobro'); }
+
+      document.getElementById('mode-accept').addEventListener('click', () => setMode('accept'));
+      document.getElementById('mode-target').addEventListener('click', () => setMode('target'));
+      document.getElementById('btn-now').addEventListener('click', setNow);
+      document.getElementById('btn-add').addEventListener('click', addOrder);
+      document.getElementById('inp-date').addEventListener('change', updatePreview);
+      document.getElementById('inp-time').addEventListener('input', updatePreview);
+      document.getElementById('inp-prep').addEventListener('input', updatePreview);
+      document.getElementById('inp-lead').addEventListener('input', updatePreview);
+      document.getElementById('btn-sync-olaclick').addEventListener('click', syncOrdersFromOlaClick);
+      document.getElementById('chk-only-delivery').addEventListener('change', renderOcOrdersList);
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        unlockAudio();
+        dispatchState.sound = !dispatchState.sound; syncSoundButton(); saveDispatchAndSync(); renderDispatch();
+        if (dispatchState.sound) { dispatchState.lastAlarm = 0; triggerHardAlarm(); }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) { unlockAudio(); pullDispatchFromServer(); renderDispatch(); }
+      });
+
+      fetchBCVRate(false); pullDispatchFromServer(); syncOrdersFromOlaClick();
+      document.getElementById('clock').textContent = fmtClock(new Date());
+      setInterval(() => { document.getElementById('clock').textContent = fmtClock(new Date()); renderDispatch(); }, 1000);
+      setInterval(pullDispatchFromServer, SYNC_POLL_MS);
+    });
+  </script>
 </body>
 </html>
