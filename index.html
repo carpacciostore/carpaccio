@@ -656,24 +656,22 @@
       const todayStr = getCaracasTodayStr();
       const createdParts = formatCaracasDateTimeParts(createdAt);
       const schedParts = formatCaracasDateTimeParts(scheduledRaw);
-      const effectiveParts = schedParts || createdParts;
       const isFutureScheduled = Boolean(schedParts && schedParts.dateStr > todayStr);
-      const isPastOrder = Boolean(effectiveParts && effectiveParts.dateStr < todayStr && !isFutureScheduled);
       const rawTotal = raw.total ?? raw.amount ?? null;
       const totalLabel = (rawTotal !== null && rawTotal !== '' && !isNaN(Number(rawTotal))) ? `$${Number(rawTotal).toFixed(2)}` : '';
       const closed = Boolean(raw.closed) || isClosedOcStatus(raw);
       const whenBadge = schedParts
         ? `${schedParts.dateStr === todayStr ? 'Hoy' : schedParts.shortDate} · ${schedParts.time12}`
         : (createdParts ? `${createdParts.dateStr === todayStr ? 'Hoy' : createdParts.shortDate} · ${createdParts.time12}` : 'Hoy');
+      const uid = `${orderNum}__${customerName}__${scheduledRaw || createdAt || whenBadge}`;
       return {
-        uid: `${orderNum}__${customerName}__${scheduledRaw || createdAt}`,
+        uid,
         id: orderNum,
         customerName,
         type,
         area,
         schedParts,
         isFutureScheduled,
-        isPastOrder,
         whenBadge,
         totalLabel,
         closed
@@ -686,14 +684,13 @@
       const onlyDelivery = document.getElementById('chk-only-delivery')?.checked ?? true;
       const hidden = getHiddenOcUids();
       const dispatched = new Set(dispatchState.orders.filter(o => o.sourceUid).map(o => o.sourceUid));
-      const seenIds = new Set();
+      const seenUids = new Set();
 
       const list = availableOcOrders.filter(o => {
-        if (o.closed || o.isPastOrder || hidden.has(o.uid) || dispatched.has(o.uid)) return false;
+        if (o.closed || hidden.has(o.uid) || dispatched.has(o.uid)) return false;
         if (onlyDelivery && String(o.type).toLowerCase() !== 'delivery') return false;
-        const dedupKey = o.id ? `${o.id}__${o.whenBadge}` : o.uid;
-        if (seenIds.has(dedupKey)) return false;
-        seenIds.add(dedupKey);
+        if (seenUids.has(o.uid)) return false;
+        seenUids.add(o.uid);
         return true;
       });
 
@@ -733,8 +730,8 @@
       const btn = document.getElementById('btn-sync-olaclick');
       btn?.classList.add('opacity-60');
       try {
-        const startDate = getCaracasDateOffsetStr(-1);
-        const endDate = getCaracasDateOffsetStr(14);
+        const startDate = getCaracasDateOffsetStr(-7);
+        const endDate = getCaracasDateOffsetStr(30);
         const params = new URLSearchParams({
           page: '1',
           per_page: '50',
@@ -754,8 +751,8 @@
             renderDispatch();
           }
         }
-        const activeCount = availableOcOrders.filter(o => !o.closed && !o.isPastOrder).length;
-        document.getElementById('oc-sync-status').textContent = `Sincronizado (${activeCount} abiertos · ${startDate} a ${endDate})`;
+        const openCount = availableOcOrders.filter(o => !o.closed).length;
+        document.getElementById('oc-sync-status').textContent = `Sincronizado (${openCount} abiertos · ${startDate} a ${endDate})`;
       } catch (_) {}
       renderOcOrdersList();
       btn?.classList.remove('opacity-60');
