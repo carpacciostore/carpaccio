@@ -639,10 +639,21 @@
     function removeDispatchOrder(id) { dispatchState.orders = dispatchState.orders.filter(x => x.id !== id); saveDispatchAndSync(); renderDispatch(); }
 
     function isClosedOcStatus(raw) {
-      const s = String(raw.status ?? raw.order_status ?? raw.state ?? '').toLowerCase();
-      return raw.closed === true || raw.completed === true || raw.archived === true ||
-        ['closed', 'cerrado', 'completed', 'completado', 'delivered', 'entregado', 'cancelled', 'cancelado', 'finished', 'finalizado', 'archived', 'despachado'].some(k => s.includes(k));
-    }
+  const s = String(raw?.status ?? raw?.order_status ?? raw?.state ?? '').trim().toLowerCase();
+  const pay = String(raw?.payment_status ?? '').trim().toLowerCase();
+  const closedKeywords = [
+    'closed', 'cerrado', 'completed', 'completado', 'delivered', 'entregado',
+    'cancelled', 'canceled', 'cancelado', 'rejected', 'rechazado',
+    'finished', 'finalizado', 'finalized', 'archived', 'despachado', 'done'
+  ];
+  return (
+    raw?.closed === true ||
+    raw?.completed === true ||
+    raw?.archived === true ||
+    closedKeywords.some(k => s === k || s.includes(k)) ||
+    (s === 'finalized' && pay === 'paid')
+  );
+}
     function getHiddenOcUids() { try { return new Set(JSON.parse(localStorage.getItem(STORAGE_KEYS.ocHidden) || '[]')); } catch (_) { return new Set(); } }
     function hideOcOrder(encodedUid) { const h = getHiddenOcUids(); h.add(decodeURIComponent(encodedUid)); try { localStorage.setItem(STORAGE_KEYS.ocHidden, JSON.stringify(Array.from(h))); } catch (_) {} renderOcOrdersList(); }
 
