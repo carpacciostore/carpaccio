@@ -762,8 +762,19 @@
             renderDispatch();
           }
         }
-        const openCount = availableOcOrders.filter(o => !o.closed).length;
-        document.getElementById('oc-sync-status').textContent = `Sincronizado (${openCount} abiertos · ${startDate} a ${endDate})`;
+
+        const hidden = getHiddenOcUids();
+        const dispatched = new Set(dispatchState.orders.filter(o => o.sourceUid).map(o => o.sourceUid));
+        const seen = new Set();
+        const openOrders = availableOcOrders.filter(o => {
+          if (o.closed || hidden.has(o.uid) || dispatched.has(o.uid)) return false;
+          if (seen.has(o.uid)) return false;
+          seen.add(o.uid);
+          return true;
+        });
+        document.getElementById('oc-sync-status').textContent = `Sincronizado (${openOrders.length} abiertos · ${startDate} a ${endDate})`;
+
+        
       } catch (_) {}
       renderOcOrdersList();
       btn?.classList.remove('opacity-60');
