@@ -378,13 +378,18 @@
     }
 
 function escapeHtml(str) {
-  const apos = String.fromCharCode(39);
-  return String(str ?? '')
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>')
-    .replace(/"/g, '"')
-    .split(apos).join(''');
+  var s = String(str == null ? '' : str);
+  var out = '';
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i);
+    if (c === 38) out += '&amp;';
+    else if (c === 60) out += '&lt;';
+    else if (c === 62) out += '&gt;';
+    else if (c === 34) out += '&quot;';
+    else if (c === 39) out += '&#39;';
+    else out += s.charAt(i);
+  }
+  return out;
 }
 
     function toNum(val) {
