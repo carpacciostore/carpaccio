@@ -340,7 +340,7 @@
       bcvJsonUrl: "https://raw.githubusercontent.com/carpacciostore/carpaccio-cobro/bcv-data/bcv.json"
     };
 
-    const APP_BUILD_VERSION = '2026-12-19-tips-fix-v3';
+    const APP_BUILD_VERSION = '2026-12-19-dayguard-v2';
     const DISPATCH_SYNC_URL = `${PAGO_MOVIL_CONFIG.olaclickProxyUrl}/dispatch`;
     const STORAGE_KEYS = {
       build: 'carpaccio_app_build_version',
@@ -353,11 +353,15 @@
     const SYNC_POLL_MS = 12000;
     const DEFAULT_TITLE = 'Carpaccio Store — Cobro y Despacho';
 
-    let currentBcvRate = 0;
+    let currentBcvRate = 947.4028;
     let ordersList = [];
     let clienteMontoRaw = "0";
     let isAlarmVisualActive = false;
     let lastObservedDay = '';
+
+    function refreshIcons() {
+      try { if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); } catch (_) {}
+    }
 
     function enforceBuildVersion() {
       try {
@@ -406,7 +410,7 @@
         : 'py-2 px-3 rounded-lg text-xs sm:text-sm font-black flex items-center justify-center gap-2 text-slate-300 hover:bg-slate-900 transition';
       try { sessionStorage.setItem(STORAGE_KEYS.tab, tab); } catch (_) {}
       updateAlarmVisuals(isAlarmVisualActive);
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function updateAlarmVisuals(active) {
@@ -539,7 +543,7 @@
     function saveManualRate() {
       const val = parseFloat(document.getElementById('manualRateInput').value);
       if (!val || val <= 0) return showToast('Tasa inválida', 'warning');
-      currentBcvRate = val; localStorage.setItem(STORAGE_KEYS.bcv, String(val));
+      currentBcvRate = val; try { localStorage.setItem(STORAGE_KEYS.bcv, String(val)); } catch (_) {}
       updateRateDisplay('Manual (local)'); updateQuickCalc(); renderOrders(); closeEditRateModal();
     }
     function updateRateDisplay(label, fecha = '') {
@@ -560,10 +564,15 @@
         try {
           const r = await fetch(s.url, { cache: 'no-store' }); if (!r.ok) continue;
           const p = s.parse(await r.json());
-          if (p) { currentBcvRate = p.rate; localStorage.setItem(STORAGE_KEYS.bcv, String(p.rate)); updateRateDisplay(s.label, p.fecha); ok = true; if (showNotification) showToast(`Tasa: Bs. ${formatBs(p.rate, 4)}`); break; }
+          if (p) { currentBcvRate = p.rate; try { localStorage.setItem(STORAGE_KEYS.bcv, String(p.rate)); } catch (_) {} updateRateDisplay(s.label, p.fecha); ok = true; if (showNotification) showToast(`Tasa: Bs. ${formatBs(p.rate, 4)}`); break; }
         } catch (_) {}
       }
-      if (!ok) { currentBcvRate = parseFloat(localStorage.getItem(STORAGE_KEYS.bcv) || '0') || 947.4028; updateRateDisplay('Caché'); }
+      if (!ok) {
+        let cached = 0;
+        try { cached = parseFloat(localStorage.getItem(STORAGE_KEYS.bcv) || '0') || 0; } catch (_) {}
+        currentBcvRate = cached || 947.4028;
+        updateRateDisplay('Caché');
+      }
       btn?.classList.remove('animate-spin'); updateQuickCalc(); renderOrders();
     }
 
@@ -613,7 +622,6 @@
         baseUsd = explicitSubtotal;
         totalUsd = rawTotal >= explicitSubtotal + tipUsd - 0.02 ? rawTotal : explicitSubtotal + tipUsd;
       } else if (tipUsd > 0 && rawTotal > 0) {
-        // Si no hay subtotal explícito, asumimos que rawTotal ya incluye propina (evita duplicar)
         baseUsd = Math.max(0, rawTotal - tipUsd);
         totalUsd = rawTotal;
       } else if (tipUsd > 0 && rawTotal === 0) {
@@ -728,6 +736,7 @@
     function renderOrders() {
       updateTipsSummaryBadge();
       const el = document.getElementById('ordersContainer');
+      if (!el) return;
       if (!ordersList.length) {
         el.innerHTML = '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-sm">No hay pedidos cargados. Usa <strong>Nueva Orden</strong>, <strong>Actualizar</strong> o la calculadora abajo.</div>';
         return;
@@ -738,7 +747,7 @@
         const totalUsd = toNum(o.usdAmount);
         const baseUsd = o.baseUsd !== undefined ? toNum(o.baseUsd) : Math.max(0, totalUsd - tipUsd);
         const badgeStyle = getOrderTypeBadgeStyle(o.type);
-        const cleanSummary = String(o.itemsSummary || '').replace(/\s*•\s*Propina:\s*\$[\d.,]+/i, '');
+        const cleanSummary = String(o.itemsSummary || '');
         const timeLabel = o.timeAgo || 'Reciente';
         return `
           <article class="bg-slate-900 border ${tipUsd > 0 ? 'border-emerald-500/40' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
@@ -773,7 +782,7 @@
           </article>
         `;
       }).join('');
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function openWhatsAppLink(rawPhone, msg) {
@@ -1028,39 +1037,45 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      const route = parseClientRoute();
-      if (route.active) { document.getElementById('posAppView').classList.add('hidden'); document.getElementById('clientView').classList.remove('hidden'); initTemporaryClientView(route); return; }
-      enforceBuildVersion();
-      lastObservedDay = getCaracasTodayStr();
-      if (window.lucide) lucide.createIcons();
-      ordersList = loadOrdersLocal();
-      loadDispatchLocal(); syncSoundButton(); setNow(); renderOrders(); renderDispatch();
-      try { switchTab(sessionStorage.getItem(STORAGE_KEYS.tab) || 'cobro'); } catch (_) { switchTab('cobro'); }
+      try {
+        const route = parseClientRoute();
+        if (route.active) { document.getElementById('posAppView').classList.add('hidden'); document.getElementById('clientView').classList.remove('hidden'); initTemporaryClientView(route); return; }
+        enforceBuildVersion();
+        lastObservedDay = getCaracasTodayStr();
+        refreshIcons();
+        ordersList = loadOrdersLocal();
+        loadDispatchLocal(); syncSoundButton(); setNow(); updateRateDisplay('Caché'); renderOrders(); renderDispatch();
+        try { switchTab(sessionStorage.getItem(STORAGE_KEYS.tab) || 'cobro'); } catch (_) { switchTab('cobro'); }
 
-      document.getElementById('mode-accept').addEventListener('click', () => setMode('accept'));
-      document.getElementById('mode-target').addEventListener('click', () => setMode('target'));
-      document.getElementById('btn-now').addEventListener('click', setNow);
-      document.getElementById('btn-add').addEventListener('click', addOrder);
-      document.getElementById('inp-date').addEventListener('change', updatePreview);
-      document.getElementById('inp-time').addEventListener('input', updatePreview);
-      document.getElementById('inp-prep').addEventListener('input', updatePreview);
-      document.getElementById('inp-lead').addEventListener('input', updatePreview);
-      document.getElementById('btn-sync-olaclick').addEventListener('click', syncOrdersFromOlaClick);
-      document.getElementById('chk-only-delivery').addEventListener('change', renderOcOrdersList);
-      document.getElementById('btn-sound').addEventListener('click', () => {
-        unlockAudio();
-        dispatchState.sound = !dispatchState.sound; syncSoundButton(); saveDispatchAndSync(); renderDispatch();
-        if (dispatchState.sound) { dispatchState.lastAlarm = 0; triggerHardAlarm(); }
-      });
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) { unlockAudio(); checkDayRollover(); pullDispatchFromServer(); renderDispatch(); }
-      });
+        document.getElementById('mode-accept').addEventListener('click', () => setMode('accept'));
+        document.getElementById('mode-target').addEventListener('click', () => setMode('target'));
+        document.getElementById('btn-now').addEventListener('click', setNow);
+        document.getElementById('btn-add').addEventListener('click', addOrder);
+        document.getElementById('inp-date').addEventListener('change', updatePreview);
+        document.getElementById('inp-time').addEventListener('input', updatePreview);
+        document.getElementById('inp-prep').addEventListener('input', updatePreview);
+        document.getElementById('inp-lead').addEventListener('input', updatePreview);
+        document.getElementById('btn-sync-olaclick').addEventListener('click', syncOrdersFromOlaClick);
+        document.getElementById('chk-only-delivery').addEventListener('change', renderOcOrdersList);
+        document.getElementById('btn-sound').addEventListener('click', () => {
+          unlockAudio();
+          dispatchState.sound = !dispatchState.sound; syncSoundButton(); saveDispatchAndSync(); renderDispatch();
+          if (dispatchState.sound) { dispatchState.lastAlarm = 0; triggerHardAlarm(); }
+        });
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) { unlockAudio(); checkDayRollover(); pullDispatchFromServer(); renderDispatch(); }
+        });
 
-      fetchBCVRate(false); pullDispatchFromServer(); syncOrdersFromOlaClick(); loadOrders();
-      document.getElementById('clock').textContent = fmtClock(new Date());
-      setInterval(() => { document.getElementById('clock').textContent = fmtClock(new Date()); renderDispatch(); }, 1000);
-      setInterval(pullDispatchFromServer, SYNC_POLL_MS);
-      setInterval(checkDayRollover, 60000);
+        fetchBCVRate(false); pullDispatchFromServer(); syncOrdersFromOlaClick(); loadOrders();
+        document.getElementById('clock').textContent = fmtClock(new Date());
+        setInterval(() => { document.getElementById('clock').textContent = fmtClock(new Date()); renderDispatch(); }, 1000);
+        setInterval(pullDispatchFromServer, SYNC_POLL_MS);
+        setInterval(checkDayRollover, 60000);
+      } catch (err) {
+        console.error('Init error:', err);
+        const el = document.getElementById('ordersContainer');
+        if (el) el.innerHTML = `<div class="bg-red-950/60 border border-red-500/40 rounded-2xl p-4 text-xs text-red-200">Error de inicialización: ${escapeHtml(err?.message || err)}</div>`;
+      }
     });
   </script>
 </body>
