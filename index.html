@@ -1,3 +1,5 @@
+index.html
+100 %
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
@@ -165,7 +167,7 @@
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
               Nueva Orden
             </button>
-            <button onclick="loadOrders(true)" id="refreshOrdersBtn" class="bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 flex items-center gap-1.5">
+            <button onclick="loadOrders()" id="refreshOrdersBtn" class="bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 flex items-center gap-1.5">
               <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
               Actualizar
             </button>
@@ -327,7 +329,6 @@
   </div>
 
   <script>
-    const APP_BUILD_VERSION = '2026-12-19-dayguard-v1';
     const PAGO_MOVIL_CONFIG = {
       banco: "Mercantil",
       codigoBanco: "0105",
@@ -338,6 +339,7 @@
       bcvJsonUrl: "https://raw.githubusercontent.com/carpacciostore/carpaccio-cobro/bcv-data/bcv.json"
     };
 
+    const APP_BUILD_VERSION = '2026-12-19-dayguard-v2';
     const DISPATCH_SYNC_URL = `${PAGO_MOVIL_CONFIG.olaclickProxyUrl}/dispatch`;
     const STORAGE_KEYS = {
       build: 'carpaccio_app_build_version',
@@ -356,6 +358,16 @@
     let isAlarmVisualActive = false;
     let lastObservedDay = '';
 
+    function enforceBuildVersion() {
+      try {
+        if (localStorage.getItem(STORAGE_KEYS.build) !== APP_BUILD_VERSION) {
+          localStorage.removeItem(STORAGE_KEYS.orders);
+          localStorage.removeItem(STORAGE_KEYS.ocHidden);
+          localStorage.setItem(STORAGE_KEYS.build, APP_BUILD_VERSION);
+        }
+      } catch (_) {}
+    }
+
     const dispatchState = { mode: 'accept', sound: true, orders: [], updatedAt: 0, lastAlarm: 0, audioCtx: null };
     let availableOcOrders = [];
     let selectedOcUid = null;
@@ -364,22 +376,11 @@
 
     function escapeHtml(str) {
       return String(str ?? '')
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"')
-        .replace(/'/g, ''');
-    }
-
-    function enforceBuildVersion() {
-      try {
-        const prev = localStorage.getItem(STORAGE_KEYS.build);
-        if (prev !== APP_BUILD_VERSION) {
-          localStorage.removeItem(STORAGE_KEYS.orders);
-          localStorage.removeItem(STORAGE_KEYS.ocHidden);
-          localStorage.setItem(STORAGE_KEYS.build, APP_BUILD_VERSION);
-        }
-      } catch (_) {}
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function switchTab(tab) {
@@ -502,11 +503,7 @@
         const raw = localStorage.getItem(STORAGE_KEYS.orders);
         if (!raw) return [];
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          localStorage.removeItem(STORAGE_KEYS.orders);
-          return [];
-        }
-        if (parsed?.date !== today) {
+        if (Array.isArray(parsed) || parsed?.date !== today) {
           localStorage.removeItem(STORAGE_KEYS.orders);
           return [];
         }
@@ -525,7 +522,6 @@
         }));
       } catch (_) {}
     }
-
     function handleBackdropClick(e, id) { if (e.target.id === id) document.getElementById(id).classList.add('hidden'); }
     function openEditRateModal() { document.getElementById('manualRateInput').value = currentBcvRate; document.getElementById('editRateModal').classList.remove('hidden'); }
     function closeEditRateModal() { document.getElementById('editRateModal').classList.add('hidden'); }
@@ -589,10 +585,10 @@
       return { baseUsd, tipUsd: Number(tipUsd.toFixed(2)), totalUsd };
     }
 
-    async function loadOrders(forceFresh = false) {
+    async function loadOrders() {
       const btn = document.getElementById('refreshOrdersBtn'); btn?.classList.add('opacity-60');
-      const today = getCaracasTodayStr();
       try {
+        const today = getCaracasTodayStr();
         const params = new URLSearchParams({
           page: '1',
           per_page: '15',
@@ -629,15 +625,8 @@
 
           ordersList = mapped;
           persistOrders();
-        } else if (forceFresh) {
-          ordersList = [];
-          persistOrders();
         }
-      } catch (_) {
-        if (forceFresh) {
-          ordersList = loadOrdersLocal();
-        }
-      }
+      } catch (_) {}
       renderOrders(); btn?.classList.remove('opacity-60');
     }
 
@@ -688,7 +677,7 @@
     function renderOrders() {
       const el = document.getElementById('ordersContainer');
       if (!ordersList.length) {
-        el.innerHTML = '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-sm">No hay pedidos cargados hoy. Usa <strong>Nueva Orden</strong>, <strong>Actualizar</strong> o la calculadora abajo.</div>';
+        el.innerHTML = '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-sm">No hay pedidos cargados. Usa <strong>Nueva Orden</strong>, <strong>Actualizar</strong> o la calculadora abajo.</div>';
         return;
       }
       el.innerHTML = ordersList.map((o, i) => {
@@ -913,10 +902,7 @@
           'filter[end_date]': endDate,
           _ts: String(Date.now())
         });
-        const r = await fetch(`${PAGO_MOVIL_CONFIG.olaclickProxyUrl}?${params.toString()}`, {
-          cache: 'no-store',
-          headers: { Accept: 'application/json' }
-        });
+        const r = await fetch(`${PAGO_MOVIL_CONFIG.olaclickProxyUrl}?${params.toString()}`, { cache: 'no-store', headers: { Accept: 'application/json' } });
         if (!r.ok) throw new Error();
         const data = await r.json();
         availableOcOrders = (Array.isArray(data) ? data : (data?.data || data?.orders || [])).map(normalizeOcItem);
@@ -961,12 +947,10 @@
       renderOcOrdersList();
     }
 
-    async function runDayRolloverSync(forceOrders = false) {
+    function checkDayRollover() {
       const today = getCaracasTodayStr();
-      const dayChanged = Boolean(lastObservedDay && lastObservedDay !== today);
-      lastObservedDay = today;
-
-      if (dayChanged) {
+      if (lastObservedDay && lastObservedDay !== today) {
+        lastObservedDay = today;
         try {
           localStorage.removeItem(STORAGE_KEYS.orders);
           localStorage.removeItem(STORAGE_KEYS.ocHidden);
@@ -978,14 +962,11 @@
         if (dEl) dEl.value = today;
         renderOrders();
         renderDispatch();
-      }
-
-      if (dayChanged || forceOrders) {
-        await Promise.all([
-          loadOrders(true),
-          syncOrdersFromOlaClick(),
-          pullDispatchFromServer()
-        ]);
+        loadOrders();
+        syncOrdersFromOlaClick();
+        pullDispatchFromServer();
+      } else {
+        lastObservedDay = today;
       }
     }
 
@@ -994,7 +975,7 @@
       if (route.active) { document.getElementById('posAppView').classList.add('hidden'); document.getElementById('clientView').classList.remove('hidden'); initTemporaryClientView(route); return; }
       enforceBuildVersion();
       lastObservedDay = getCaracasTodayStr();
-      lucide.createIcons();
+      if (window.lucide) lucide.createIcons();
       ordersList = loadOrdersLocal();
       loadDispatchLocal(); syncSoundButton(); setNow(); renderOrders(); renderDispatch();
       try { switchTab(sessionStorage.getItem(STORAGE_KEYS.tab) || 'cobro'); } catch (_) { switchTab('cobro'); }
@@ -1015,20 +996,16 @@
         if (dispatchState.sound) { dispatchState.lastAlarm = 0; triggerHardAlarm(); }
       });
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) {
-          unlockAudio();
-          runDayRolloverSync(false);
-          pullDispatchFromServer();
-          renderDispatch();
-        }
+        if (!document.hidden) { unlockAudio(); checkDayRollover(); pullDispatchFromServer(); renderDispatch(); }
       });
 
-      fetchBCVRate(false); pullDispatchFromServer(); syncOrdersFromOlaClick(); loadOrders(false);
+      fetchBCVRate(false); pullDispatchFromServer(); syncOrdersFromOlaClick(); loadOrders();
       document.getElementById('clock').textContent = fmtClock(new Date());
       setInterval(() => { document.getElementById('clock').textContent = fmtClock(new Date()); renderDispatch(); }, 1000);
       setInterval(pullDispatchFromServer, SYNC_POLL_MS);
-      setInterval(() => { runDayRolloverSync(false); }, 60000);
+      setInterval(checkDayRollover, 60000);
     });
   </script>
 </body>
 </html>
+Mostrando index.html.
