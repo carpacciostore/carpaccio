@@ -679,16 +679,15 @@ if (!tipUsd && ap && Number(ap.tip_value) > 0) {
         if (!discountUsd && parsed.discount > 0) discountUsd = parsed.discount;
       }
 
-      var rawTotal = pickNum([o, totals], ['total', 'amount', 'grand_total']);
-      var explicitSubtotal = pickNum([o, totals], ['subtotal', 'sub_total']);
+     var rawTotal = pickNum([o, totals], ['total', 'amount', 'grand_total']);
+var explicitSubtotal = pickNum([o, totals], ['subtotal', 'sub_total']);
 
-      var baseUsd = explicitSubtotal;
-      if (!baseUsd && rawTotal > 0) baseUsd = Math.max(0, rawTotal - tipUsd);
+var baseUsd = explicitSubtotal;
+if (!baseUsd && rawTotal > 0) {
+  baseUsd = rawTotal;
+}
 
-      var totalUsd = rawTotal > 0 ? rawTotal : (baseUsd + tipUsd);
-      if (surchargeUsd > 0 && totalUsd > 0 && Math.abs((baseUsd + tipUsd) - totalUsd) < 0.02) {
-        totalUsd = Number((totalUsd + surchargeUsd).toFixed(2));
-      }
+var totalUsd = Number((baseUsd + tipUsd + surchargeUsd).toFixed(2));
 
       var adjustmentUsd = Number((surchargeUsd - discountUsd).toFixed(2));
 
