@@ -1,5 +1,3 @@
-index.html
-100 %
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
@@ -162,7 +160,10 @@ index.html
             </h2>
             <p class="text-xs text-slate-400">Sincroniza desde OlaClick o carga una orden rápida. Los totales ya incluyen propina si aplica.</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <div id="tipsSummaryBadge" class="bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold px-3 py-1.5 rounded-xl tabular-nums">
+              Propinas: $0.00 (Bs. 0,00)
+            </div>
             <button onclick="openAddOrderModal()" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
               Nueva Orden
@@ -339,7 +340,7 @@ index.html
       bcvJsonUrl: "https://raw.githubusercontent.com/carpacciostore/carpaccio-cobro/bcv-data/bcv.json"
     };
 
-    const APP_BUILD_VERSION = '2026-12-19-dayguard-v2';
+    const APP_BUILD_VERSION = '2026-12-19-tips-fix-v3';
     const DISPATCH_SYNC_URL = `${PAGO_MOVIL_CONFIG.olaclickProxyUrl}/dispatch`;
     const STORAGE_KEYS = {
       build: 'carpaccio_app_build_version',
@@ -376,11 +377,21 @@ index.html
 
     function escapeHtml(str) {
       return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"')
+        .replace(/'/g, ''');
+    }
+
+    function toNum(val) {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+      if (typeof val === 'string') {
+        const cleaned = val.replace(/[^0-9.,-]/g, '').replace(',', '.');
+        const n = parseFloat(cleaned);
+        return Number.isFinite(n) ? n : 0;
+      }
+      return 0;
     }
 
     function switchTab(tab) {
@@ -491,7 +502,7 @@ index.html
     function sanitizeStoredOrders(list) {
       if (!Array.isArray(list)) return [];
       return list.filter(o => {
-        const usd = Number(o?.usdAmount ?? 0);
+        const usd = toNum(o?.usdAmount ?? 0);
         const name = String(o?.customerName ?? '').trim();
         return usd > 0 && Boolean(name);
       });
@@ -576,13 +587,45 @@ index.html
     }
 
     function extractOrderAmounts(o) {
-      const rawTotal = parseFloat(o.total ?? o.amount ?? o.grand_total ?? 0) || 0;
-      const tipUsd = parseFloat(o.total_tips ?? o.tip ?? o.tip_amount ?? o.tips ?? 0) || 0;
-      const explicitSubtotal = parseFloat(o.subtotal ?? o.sub_total ?? 0) || 0;
-      const totalIncludesTip = Boolean(explicitSubtotal > 0 && rawTotal >= explicitSubtotal + tipUsd - 0.02);
-      const baseUsd = totalIncludesTip ? explicitSubtotal : rawTotal;
-      const totalUsd = Number(((totalIncludesTip ? rawTotal : rawTotal + tipUsd)).toFixed(2));
-      return { baseUsd, tipUsd: Number(tipUsd.toFixed(2)), totalUsd };
+      const rawTotal = toNum(
+        o?.total ?? o?.amount ?? o?.grand_total ?? o?.totals?.total ?? o?.totals?.grand_total ?? 0
+      );
+      const tipUsd = toNum(
+        o?.total_tips ??
+        o?.tip ??
+        o?.tip_amount ??
+        o?.tips ??
+        o?.totals?.tip ??
+        o?.totals?.tips ??
+        o?.totals?.tip_amount ??
+        o?.tip_data?.amount ??
+        o?.charges?.tip ??
+        0
+      );
+      const explicitSubtotal = toNum(
+        o?.subtotal ?? o?.sub_total ?? o?.totals?.subtotal ?? o?.totals?.sub_total ?? 0
+      );
+
+      let baseUsd = rawTotal;
+      let totalUsd = rawTotal;
+
+      if (explicitSubtotal > 0) {
+        baseUsd = explicitSubtotal;
+        totalUsd = rawTotal >= explicitSubtotal + tipUsd - 0.02 ? rawTotal : explicitSubtotal + tipUsd;
+      } else if (tipUsd > 0 && rawTotal > 0) {
+        // Si no hay subtotal explícito, asumimos que rawTotal ya incluye propina (evita duplicar)
+        baseUsd = Math.max(0, rawTotal - tipUsd);
+        totalUsd = rawTotal;
+      } else if (tipUsd > 0 && rawTotal === 0) {
+        baseUsd = 0;
+        totalUsd = tipUsd;
+      }
+
+      return {
+        baseUsd: Number(baseUsd.toFixed(2)),
+        tipUsd: Number(tipUsd.toFixed(2)),
+        totalUsd: Number(totalUsd.toFixed(2))
+      };
     }
 
     async function loadOrders() {
@@ -591,7 +634,7 @@ index.html
         const today = getCaracasTodayStr();
         const params = new URLSearchParams({
           page: '1',
-          per_page: '15',
+          per_page: '25',
           'filter[start_date]': today,
           'filter[end_date]': today,
           _ts: String(Date.now())
@@ -674,18 +717,27 @@ index.html
       openWhatsAppLink('', buildWhatsAppMessage({ usdAmount: o.usdAmount }));
     }
 
+    function updateTipsSummaryBadge() {
+      const badge = document.getElementById('tipsSummaryBadge');
+      if (!badge) return;
+      const totalTipUsd = ordersList.reduce((acc, o) => acc + toNum(o.tipUsd), 0);
+      const totalTipBs = totalTipUsd * currentBcvRate;
+      badge.textContent = `Propinas: $${totalTipUsd.toFixed(2)} (Bs. ${formatBs(totalTipBs)})`;
+    }
+
     function renderOrders() {
+      updateTipsSummaryBadge();
       const el = document.getElementById('ordersContainer');
       if (!ordersList.length) {
         el.innerHTML = '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-sm">No hay pedidos cargados. Usa <strong>Nueva Orden</strong>, <strong>Actualizar</strong> o la calculadora abajo.</div>';
         return;
       }
       el.innerHTML = ordersList.map((o, i) => {
-        const tipUsd = Number(o.tipUsd || 0);
+        const tipUsd = toNum(o.tipUsd);
+        const tipBs = tipUsd * currentBcvRate;
+        const totalUsd = toNum(o.usdAmount);
+        const baseUsd = o.baseUsd !== undefined ? toNum(o.baseUsd) : Math.max(0, totalUsd - tipUsd);
         const badgeStyle = getOrderTypeBadgeStyle(o.type);
-        const tipBadge = tipUsd > 0
-          ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Propina: $${tipUsd.toFixed(2)}</span>`
-          : '';
         const cleanSummary = String(o.itemsSummary || '').replace(/\s*•\s*Propina:\s*\$[\d.,]+/i, '');
         const timeLabel = o.timeAgo || 'Reciente';
         return `
@@ -696,15 +748,20 @@ index.html
                   <span class="font-extrabold text-white">#${escapeHtml(o.id)}</span>
                   <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${badgeStyle}">${escapeHtml(o.type)}</span>
                   <span class="text-xs text-slate-400">• ${escapeHtml(timeLabel)}</span>
-                  ${tipBadge}
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${tipUsd > 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-slate-800 text-slate-400 border border-slate-700'}">
+                    Propina: $${tipUsd.toFixed(2)} (Bs. ${formatBs(tipBs)})
+                  </span>
                 </div>
                 <h3 class="font-bold text-white mt-1">${escapeHtml(o.customerName)}</h3>
                 <p class="text-xs text-slate-400 truncate max-w-md">${escapeHtml(cleanSummary)}</p>
+                <p class="text-[11px] text-slate-400 mt-1 tabular-nums">
+                  Subtotal: $${baseUsd.toFixed(2)} · Propina: <strong class="${tipUsd > 0 ? 'text-emerald-300' : 'text-slate-300'}">$${tipUsd.toFixed(2)}</strong>
+                </p>
               </div>
               <div class="flex items-start gap-2">
                 <div class="text-right bg-slate-950 px-3 py-2 rounded-xl border border-slate-800">
-                  <span class="text-xs text-slate-400 block">Ref total: $${Number(o.usdAmount || 0).toFixed(2)}</span>
-                  <span class="text-xl font-extrabold text-emerald-400 tabular-nums">Bs. ${formatBs(Number(o.usdAmount || 0) * currentBcvRate)}</span>
+                  <span class="text-xs text-slate-400 block">Ref total: $${totalUsd.toFixed(2)}</span>
+                  <span class="text-xl font-extrabold text-emerald-400 tabular-nums">Bs. ${formatBs(totalUsd * currentBcvRate)}</span>
                 </div>
                 <button onclick="removeOrder(${i})" class="text-slate-500 hover:text-rose-400 p-1.5"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
               </div>
@@ -1008,4 +1065,3 @@ index.html
   </script>
 </body>
 </html>
-Mostrando index.html.
