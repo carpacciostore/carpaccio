@@ -378,12 +378,13 @@
     }
 
 function escapeHtml(str) {
+  const apos = String.fromCharCode(39);
   return String(str ?? '')
     .replace(/&/g, '&')
     .replace(/</g, '<')
     .replace(/>/g, '>')
     .replace(/"/g, '"')
-    .replace(/'/g, ''');
+    .split(apos).join(''');
 }
 
     function toNum(val) {
