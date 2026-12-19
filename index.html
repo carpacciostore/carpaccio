@@ -473,7 +473,19 @@
     function formatBs(amount, decimals = 2) { return (isNaN(amount) ? 0 : amount).toLocaleString('es-VE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }); }
     function formatCleanBsAmount(amount) { return (isNaN(amount) ? 0 : amount).toFixed(2).replace('.', ','); }
 
-    function persistOrders() { localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(ordersList)); }
+    function sanitizeStoredOrders(list) {
+      if (!Array.isArray(list)) return [];
+      return list.filter(o => {
+        const usd = Number(o?.usdAmount ?? 0);
+        const name = String(o?.customerName ?? '').trim();
+        return usd > 0 && Boolean(name);
+      });
+    }
+
+    function persistOrders() {
+      ordersList = sanitizeStoredOrders(ordersList);
+      localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(ordersList));
+    }
     function handleBackdropClick(e, id) { if (e.target.id === id) document.getElementById(id).classList.add('hidden'); }
     function openEditRateModal() { document.getElementById('manualRateInput').value = currentBcvRate; document.getElementById('editRateModal').classList.remove('hidden'); }
     function closeEditRateModal() { document.getElementById('editRateModal').classList.add('hidden'); }
@@ -521,7 +533,11 @@
       if (type === 'Local') return 'bg-amber-500/20 text-amber-300 border border-amber-500/30';
       return 'bg-slate-700 text-slate-200 border border-slate-600';
     }
-    function formatOrderTime(s) { if (!s) return 'Reciente'; try { return new Date(s).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }); } catch (_) { return 'Reciente'; } }
+    function formatOrderTime(s) {
+      if (!s) return 'Reciente';
+      const d = new Date(s);
+      return isNaN(d.getTime()) ? 'Reciente' : d.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+    }
 
     function extractOrderAmounts(o) {
       const rawTotal = parseFloat(o.total ?? o.amount ?? o.grand_total ?? 0) || 0;
@@ -537,26 +553,36 @@
       const btn = document.getElementById('refreshOrdersBtn'); btn?.classList.add('opacity-60');
       try {
         const today = getCaracasTodayStr();
-        const params = new URLSearchParams({ page: '1', per_page: '25', 'filter[start_date]': today, 'filter[end_date]': today });
+        const params = new URLSearchParams({ page: '1', per_page: '15', 'filter[start_date]': today, 'filter[end_date]': today });
         const r = await fetch(`${PAGO_MOVIL_CONFIG.olaclickProxyUrl}?${params.toString()}`, { headers: { Accept: 'application/json' } });
         if (r.ok) {
           const data = await r.json();
           const items = Array.isArray(data) ? data : (data?.data || data?.orders || []);
-          if (items.length) {
-            ordersList = items.map(o => {
+          const mapped = items
+            .filter(o => !isClosedOcStatus(o))
+            .map(o => {
               const { baseUsd, tipUsd, totalUsd } = extractOrderAmounts(o);
+              const customerName = String(o.client?.name || o.customer?.name || o.customer_name || '').trim();
               const areaLabel = o.address?.area ? ` • ${o.address.area}` : '';
+              const dateForTime = o.created_at || o.scheduled_at || o.delivery?.scheduled_at || '';
               return {
                 id: String(o.daily_id ?? o.code ?? o.order_number ?? o.id ?? 'S/N'),
-                customerName: o.client?.name || o.customer?.name || o.customer_name || 'Cliente',
+                customerName,
                 type: mapOrderType(o.service_type || o.type || o.delivery_type),
-                timeAgo: formatOrderTime(o.created_at),
+                timeAgo: formatOrderTime(dateForTime),
                 baseUsd,
                 tipUsd,
                 usdAmount: totalUsd,
                 itemsSummary: `${o.notes || 'Pedido OlaClick'}${areaLabel}`
               };
-            });
+            })
+            .filter(o => o.customerName && o.usdAmount > 0);
+
+          if (mapped.length) {
+            ordersList = mapped;
+            persistOrders();
+          } else {
+            ordersList = sanitizeStoredOrders(ordersList);
             persistOrders();
           }
         }
@@ -621,6 +647,7 @@
           ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Propina: $${tipUsd.toFixed(2)}</span>`
           : '';
         const cleanSummary = String(o.itemsSummary || '').replace(/\s*•\s*Propina:\s*\$[\d.,]+/i, '');
+        const timeLabel = o.timeAgo || 'Reciente';
         return `
           <article class="bg-slate-900 border ${tipUsd > 0 ? 'border-emerald-500/40' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
             <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-800">
@@ -628,7 +655,7 @@
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="font-extrabold text-white">#${escapeHtml(o.id)}</span>
                   <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${badgeStyle}">${escapeHtml(o.type)}</span>
-                  <span class="text-xs text-slate-400">• ${escapeHtml(o.timeAgo)}</span>
+                  <span class="text-xs text-slate-400">• ${escapeHtml(timeLabel)}</span>
                   ${tipBadge}
                 </div>
                 <h3 class="font-bold text-white mt-1">${escapeHtml(o.customerName)}</h3>
@@ -873,7 +900,7 @@
       const route = parseClientRoute();
       if (route.active) { document.getElementById('posAppView').classList.add('hidden'); document.getElementById('clientView').classList.remove('hidden'); initTemporaryClientView(route); return; }
       lucide.createIcons();
-      try { ordersList = JSON.parse(localStorage.getItem(STORAGE_KEYS.orders) || '[]') || []; } catch (_) { ordersList = []; }
+      try { ordersList = sanitizeStoredOrders(JSON.parse(localStorage.getItem(STORAGE_KEYS.orders) || '[]')); } catch (_) { ordersList = []; }
       loadDispatchLocal(); syncSoundButton(); setNow(); renderDispatch();
       try { switchTab(sessionStorage.getItem(STORAGE_KEYS.tab) || 'cobro'); } catch (_) { switchTab('cobro'); }
 
