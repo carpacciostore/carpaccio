@@ -85,6 +85,8 @@
 
   <!-- APLICACIÓN UNIFICADA -->
   <div id="posAppView" class="min-h-screen bg-slate-950 text-slate-50 pb-16">
+    <div id="runtimeErrorBanner" class="hidden bg-red-950 border-b border-red-500/60 text-red-200 text-xs px-4 py-2 text-center font-mono"></div>
+
     <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30 shadow-lg">
       <div class="max-w-4xl mx-auto px-4 py-3 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -330,6 +332,14 @@
   </div>
 
   <script>
+    window.addEventListener('error', function (e) {
+      const b = document.getElementById('runtimeErrorBanner');
+      if (b) {
+        b.classList.remove('hidden');
+        b.textContent = 'JS Error: ' + (e.message || 'error desconocido') + (e.lineno ? ' (línea ' + e.lineno + ')' : '');
+      }
+    });
+
     const PAGO_MOVIL_CONFIG = {
       banco: "Mercantil",
       codigoBanco: "0105",
@@ -340,10 +350,8 @@
       bcvJsonUrl: "https://raw.githubusercontent.com/carpacciostore/carpaccio-cobro/bcv-data/bcv.json"
     };
 
-    const APP_BUILD_VERSION = '2026-12-19-dayguard-v2';
-    const DISPATCH_SYNC_URL = `${PAGO_MOVIL_CONFIG.olaclickProxyUrl}/dispatch`;
+    const DISPATCH_SYNC_URL = PAGO_MOVIL_CONFIG.olaclickProxyUrl + '/dispatch';
     const STORAGE_KEYS = {
-      build: 'carpaccio_app_build_version',
       orders: 'carpaccio_orders_list',
       bcv: 'carpaccio_last_bcv',
       dispatch: 'carpaccio_despacho_web_v1',
@@ -359,25 +367,15 @@
     let isAlarmVisualActive = false;
     let lastObservedDay = '';
 
-    function refreshIcons() {
-      try { if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); } catch (_) {}
-    }
-
-    function enforceBuildVersion() {
-      try {
-        if (localStorage.getItem(STORAGE_KEYS.build) !== APP_BUILD_VERSION) {
-          localStorage.removeItem(STORAGE_KEYS.orders);
-          localStorage.removeItem(STORAGE_KEYS.ocHidden);
-          localStorage.setItem(STORAGE_KEYS.build, APP_BUILD_VERSION);
-        }
-      } catch (_) {}
-    }
-
     const dispatchState = { mode: 'accept', sound: true, orders: [], updatedAt: 0, lastAlarm: 0, audioCtx: null };
     let availableOcOrders = [];
     let selectedOcUid = null;
     let isPushingDispatch = false;
     let isPullingDispatch = false;
+
+    function refreshIcons() {
+      try { if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); } catch (_) {}
+    }
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -421,12 +419,8 @@
       if (badge) badge.classList.toggle('alarm-active', active);
       if (tabDespacho) tabDespacho.classList.toggle('ring-2', active);
       if (tabDespacho) tabDespacho.classList.toggle('ring-red-500', active);
-      if (soundBtn && active) {
-        soundBtn.classList.add('alarm-active');
-      } else if (soundBtn) {
-        soundBtn.classList.remove('alarm-active');
-        syncSoundButton();
-      }
+      if (soundBtn && active) soundBtn.classList.add('alarm-active');
+      else if (soundBtn) { soundBtn.classList.remove('alarm-active'); syncSoundButton(); }
       document.title = active ? '¡PEDIR MOTORIZADO! — Carpaccio Store' : DEFAULT_TITLE;
     }
 
@@ -434,9 +428,7 @@
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!dispatchState.audioCtx && AC) dispatchState.audioCtx = new AC();
-        if (dispatchState.audioCtx && dispatchState.audioCtx.state === 'suspended') {
-          dispatchState.audioCtx.resume();
-        }
+        if (dispatchState.audioCtx && dispatchState.audioCtx.state === 'suspended') dispatchState.audioCtx.resume();
       } catch (_) {}
     }
 
@@ -460,7 +452,7 @@
       } catch (_) {}
     }
 
-    function obtenerTextoBanco() { return `${PAGO_MOVIL_CONFIG.codigoBanco} - ${PAGO_MOVIL_CONFIG.banco}`; }
+    function obtenerTextoBanco() { return PAGO_MOVIL_CONFIG.codigoBanco + ' - ' + PAGO_MOVIL_CONFIG.banco; }
     function parseClientRoute() {
       if (window.location.hash && window.location.hash.startsWith('#c=')) {
         return { active: true, bs: decodeURIComponent(window.location.hash.slice(3).split('|')[0] || '0') };
@@ -474,21 +466,21 @@
       document.getElementById('valTelefono').textContent = PAGO_MOVIL_CONFIG.telefono;
       const n = parseFloat(String(routeData.bs || '0').replace(',', '.'));
       clienteMontoRaw = isNaN(n) ? '0' : String(n);
-      document.getElementById('valMontoCopy').textContent = `Bs. ${(isNaN(n) ? 0 : n).toLocaleString('es-VE', { minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
+      document.getElementById('valMontoCopy').textContent = 'Bs. ' + (isNaN(n) ? 0 : n).toLocaleString('es-VE', { minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
     }
-    function notifyClientCopied(label) { const el = document.getElementById('copyFeedback'); el.textContent = `${label} copiado.`; setTimeout(() => { if (el.textContent === `${label} copiado.`) el.textContent = ''; }, 2200); }
+    function notifyClientCopied(label) { const el = document.getElementById('copyFeedback'); el.textContent = label + ' copiado.'; setTimeout(() => { if (el.textContent === label + ' copiado.') el.textContent = ''; }, 2200); }
     async function writeClientText(text, label) { try { await navigator.clipboard.writeText(text); notifyClientCopied(label); } catch (_) {} }
     function copyField(id, label) { writeClientText(document.getElementById(id).textContent.trim(), label); }
     function copyMontoRaw() { writeClientText(clienteMontoRaw, 'Monto'); }
-    function copyAllData() { writeClientText(`Destino: ${obtenerTextoBanco()}\nCédula: ${PAGO_MOVIL_CONFIG.cedula}\nTeléfono: ${PAGO_MOVIL_CONFIG.telefono}\nMonto: Bs. ${clienteMontoRaw}`, 'Todos los datos'); }
+    function copyAllData() { writeClientText('Destino: ' + obtenerTextoBanco() + '\nCédula: ' + PAGO_MOVIL_CONFIG.cedula + '\nTeléfono: ' + PAGO_MOVIL_CONFIG.telefono + '\nMonto: Bs. ' + clienteMontoRaw, 'Todos los datos'); }
 
     function pad2(n) { return String(n).padStart(2, '0'); }
-    function fmt12(d) { if (!(d instanceof Date) || isNaN(d.getTime())) return '--:--'; const h = d.getHours(), m = pad2(d.getMinutes()); return `${pad2(h % 12 || 12)}:${m} ${h >= 12 ? 'PM' : 'AM'}`; }
-    function fmtClock(d) { const h = d.getHours(), m = pad2(d.getMinutes()), s = pad2(d.getSeconds()); return `${pad2(h % 12 || 12)}:${m}:${s} ${h >= 12 ? 'PM' : 'AM'}`; }
-    function getCaracasDateOffsetStr(offset = 0) {
-      const base = new Date(Date.now() + offset * 86400000);
+    function fmt12(d) { if (!(d instanceof Date) || isNaN(d.getTime())) return '--:--'; const h = d.getHours(), m = pad2(d.getMinutes()); return pad2(h % 12 || 12) + ':' + m + (h >= 12 ? ' PM' : ' AM'); }
+    function fmtClock(d) { const h = d.getHours(), m = pad2(d.getMinutes()), s = pad2(d.getSeconds()); return pad2(h % 12 || 12) + ':' + m + ':' + s + (h >= 12 ? ' PM' : ' AM'); }
+    function getCaracasDateOffsetStr(offset) {
+      const base = new Date(Date.now() + (offset || 0) * 86400000);
       const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(base);
-      return `${parts.find(p => p.type === 'year')?.value}-${parts.find(p => p.type === 'month')?.value}-${parts.find(p => p.type === 'day')?.value}`;
+      return parts.find(p => p.type === 'year').value + '-' + parts.find(p => p.type === 'month').value + '-' + parts.find(p => p.type === 'day').value;
     }
     function getCaracasTodayStr() { return getCaracasDateOffsetStr(0); }
     function formatCaracasDateTimeParts(raw) {
@@ -500,16 +492,12 @@
         time24: new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Caracas', hour: '2-digit', minute: '2-digit', hour12: false }).format(d)
       };
     }
-    function formatBs(amount, decimals = 2) { return (isNaN(amount) ? 0 : amount).toLocaleString('es-VE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }); }
+    function formatBs(amount, decimals) { const dec = decimals === undefined ? 2 : decimals; return (isNaN(amount) ? 0 : amount).toLocaleString('es-VE', { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
     function formatCleanBsAmount(amount) { return (isNaN(amount) ? 0 : amount).toFixed(2).replace('.', ','); }
 
     function sanitizeStoredOrders(list) {
       if (!Array.isArray(list)) return [];
-      return list.filter(o => {
-        const usd = toNum(o?.usdAmount ?? 0);
-        const name = String(o?.customerName ?? '').trim();
-        return usd > 0 && Boolean(name);
-      });
+      return list.filter(o => toNum(o && o.usdAmount) > 0 && String((o && o.customerName) || '').trim().length > 0);
     }
 
     function loadOrdersLocal() {
@@ -518,25 +506,16 @@
         const raw = localStorage.getItem(STORAGE_KEYS.orders);
         if (!raw) return [];
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) || parsed?.date !== today) {
-          localStorage.removeItem(STORAGE_KEYS.orders);
-          return [];
-        }
+        if (Array.isArray(parsed) || !parsed || parsed.date !== today) return [];
         return sanitizeStoredOrders(parsed.orders);
-      } catch (_) {
-        return [];
-      }
+      } catch (_) { return []; }
     }
 
     function persistOrders() {
       ordersList = sanitizeStoredOrders(ordersList);
-      try {
-        localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify({
-          date: getCaracasTodayStr(),
-          orders: ordersList
-        }));
-      } catch (_) {}
+      try { localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify({ date: getCaracasTodayStr(), orders: ordersList })); } catch (_) {}
     }
+
     function handleBackdropClick(e, id) { if (e.target.id === id) document.getElementById(id).classList.add('hidden'); }
     function openEditRateModal() { document.getElementById('manualRateInput').value = currentBcvRate; document.getElementById('editRateModal').classList.remove('hidden'); }
     function closeEditRateModal() { document.getElementById('editRateModal').classList.add('hidden'); }
@@ -546,25 +525,25 @@
       currentBcvRate = val; try { localStorage.setItem(STORAGE_KEYS.bcv, String(val)); } catch (_) {}
       updateRateDisplay('Manual (local)'); updateQuickCalc(); renderOrders(); closeEditRateModal();
     }
-    function updateRateDisplay(label, fecha = '') {
+    function updateRateDisplay(label, fecha) {
       document.getElementById('bcvRateDisplay').textContent = 'Bs. ' + formatBs(currentBcvRate, 4);
-      document.getElementById('bcvUpdatedTime').textContent = `${label}${fecha ? ' • ' + fecha : ''}`;
+      document.getElementById('bcvUpdatedTime').textContent = label + (fecha ? ' • ' + fecha : '');
     }
 
-    async function fetchBCVRate(showNotification = false) {
-      const btn = document.getElementById('refreshBcvBtn'); btn?.classList.add('animate-spin');
-      const bust = `_ts=${Date.now()}`;
+    async function fetchBCVRate(showNotification) {
+      const btn = document.getElementById('refreshBcvBtn'); if (btn) btn.classList.add('animate-spin');
+      const bust = '_ts=' + Date.now();
       const sources = [
-        { label: 'BCV Oficial', url: `${PAGO_MOVIL_CONFIG.bcvJsonUrl}?${bust}`, parse: d => (parseFloat(d?.rate) > 0 ? { rate: parseFloat(d.rate), fecha: (d?.fechaValor || '').trim() } : null) },
-        { label: 'DolarApi', url: `https://ve.dolarapi.com/v1/dolares/oficial?${bust}`, parse: d => (parseFloat(d?.promedio ?? d?.venta) > 0 ? { rate: parseFloat(d.promedio ?? d.venta), fecha: '' } : null) },
-        { label: 'PyDolarVE', url: `https://pydolarve.org/api/v1/dollar?page=bcv&${bust}`, parse: d => (parseFloat(d?.monitors?.usd?.price) > 0 ? { rate: parseFloat(d.monitors.usd.price), fecha: '' } : null) }
+        { label: 'BCV Oficial', url: PAGO_MOVIL_CONFIG.bcvJsonUrl + '?' + bust, parse: d => (parseFloat(d && d.rate) > 0 ? { rate: parseFloat(d.rate), fecha: String((d && d.fechaValor) || '').trim() } : null) },
+        { label: 'DolarApi', url: 'https://ve.dolarapi.com/v1/dolares/oficial?' + bust, parse: d => (parseFloat((d && (d.promedio || d.venta)) || 0) > 0 ? { rate: parseFloat(d.promedio || d.venta), fecha: '' } : null) },
+        { label: 'PyDolarVE', url: 'https://pydolarve.org/api/v1/dollar?page=bcv&' + bust, parse: d => (parseFloat((d && d.monitors && d.monitors.usd && d.monitors.usd.price) || 0) > 0 ? { rate: parseFloat(d.monitors.usd.price), fecha: '' } : null) }
       ];
       let ok = false;
       for (const s of sources) {
         try {
           const r = await fetch(s.url, { cache: 'no-store' }); if (!r.ok) continue;
           const p = s.parse(await r.json());
-          if (p) { currentBcvRate = p.rate; try { localStorage.setItem(STORAGE_KEYS.bcv, String(p.rate)); } catch (_) {} updateRateDisplay(s.label, p.fecha); ok = true; if (showNotification) showToast(`Tasa: Bs. ${formatBs(p.rate, 4)}`); break; }
+          if (p) { currentBcvRate = p.rate; try { localStorage.setItem(STORAGE_KEYS.bcv, String(p.rate)); } catch (_) {} updateRateDisplay(s.label, p.fecha); ok = true; if (showNotification) showToast('Tasa: Bs. ' + formatBs(p.rate, 4)); break; }
         } catch (_) {}
       }
       if (!ok) {
@@ -573,14 +552,15 @@
         currentBcvRate = cached || 947.4028;
         updateRateDisplay('Caché');
       }
-      btn?.classList.remove('animate-spin'); updateQuickCalc(); renderOrders();
+      if (btn) btn.classList.remove('animate-spin');
+      updateQuickCalc(); renderOrders();
     }
 
     function mapOrderType(t) {
       const l = String(t || '').toLowerCase();
-      if (l.includes('delivery')) return 'Delivery';
-      if (l.includes('pick') || l.includes('take')) return 'Pick up';
-      if (l.includes('table') || l.includes('local') || l.includes('dine')) return 'Local';
+      if (l.indexOf('delivery') !== -1) return 'Delivery';
+      if (l.indexOf('pick') !== -1 || l.indexOf('take') !== -1) return 'Pick up';
+      if (l.indexOf('table') !== -1 || l.indexOf('local') !== -1 || l.indexOf('dine') !== -1) return 'Local';
       return t || 'Pedido';
     }
     function getOrderTypeBadgeStyle(type) {
@@ -596,28 +576,15 @@
     }
 
     function extractOrderAmounts(o) {
-      const rawTotal = toNum(
-        o?.total ?? o?.amount ?? o?.grand_total ?? o?.totals?.total ?? o?.totals?.grand_total ?? 0
-      );
-      const tipUsd = toNum(
-        o?.total_tips ??
-        o?.tip ??
-        o?.tip_amount ??
-        o?.tips ??
-        o?.totals?.tip ??
-        o?.totals?.tips ??
-        o?.totals?.tip_amount ??
-        o?.tip_data?.amount ??
-        o?.charges?.tip ??
-        0
-      );
-      const explicitSubtotal = toNum(
-        o?.subtotal ?? o?.sub_total ?? o?.totals?.subtotal ?? o?.totals?.sub_total ?? 0
-      );
+      const totals = (o && o.totals) || {};
+      const charges = (o && o.charges) || {};
+      const tipData = (o && o.tip_data) || {};
+      const rawTotal = toNum((o && (o.total || o.amount || o.grand_total)) || totals.total || totals.grand_total || 0);
+      const tipUsd = toNum((o && (o.total_tips || o.tip || o.tip_amount || o.tips)) || totals.tip || totals.tips || totals.tip_amount || tipData.amount || charges.tip || 0);
+      const explicitSubtotal = toNum((o && (o.subtotal || o.sub_total)) || totals.subtotal || totals.sub_total || 0);
 
       let baseUsd = rawTotal;
       let totalUsd = rawTotal;
-
       if (explicitSubtotal > 0) {
         baseUsd = explicitSubtotal;
         totalUsd = rawTotal >= explicitSubtotal + tipUsd - 0.02 ? rawTotal : explicitSubtotal + tipUsd;
@@ -628,115 +595,95 @@
         baseUsd = 0;
         totalUsd = tipUsd;
       }
-
-      return {
-        baseUsd: Number(baseUsd.toFixed(2)),
-        tipUsd: Number(tipUsd.toFixed(2)),
-        totalUsd: Number(totalUsd.toFixed(2))
-      };
+      return { baseUsd: Number(baseUsd.toFixed(2)), tipUsd: Number(tipUsd.toFixed(2)), totalUsd: Number(totalUsd.toFixed(2)) };
     }
 
     async function loadOrders() {
-      const btn = document.getElementById('refreshOrdersBtn'); btn?.classList.add('opacity-60');
+      const btn = document.getElementById('refreshOrdersBtn'); if (btn) btn.classList.add('opacity-60');
       try {
         const today = getCaracasTodayStr();
-        const params = new URLSearchParams({
-          page: '1',
-          per_page: '25',
-          'filter[start_date]': today,
-          'filter[end_date]': today,
-          _ts: String(Date.now())
-        });
-        const r = await fetch(`${PAGO_MOVIL_CONFIG.olaclickProxyUrl}?${params.toString()}`, {
-          cache: 'no-store',
-          headers: { Accept: 'application/json' }
-        });
+        const params = new URLSearchParams({ page: '1', per_page: '25', 'filter[start_date]': today, 'filter[end_date]': today, _ts: String(Date.now()) });
+        const r = await fetch(PAGO_MOVIL_CONFIG.olaclickProxyUrl + '?' + params.toString(), { cache: 'no-store', headers: { Accept: 'application/json' } });
         if (r.ok) {
           const data = await r.json();
-          const items = Array.isArray(data) ? data : (data?.data || data?.orders || []);
-          const mapped = items
+          const items = Array.isArray(data) ? data : ((data && (data.data || data.orders)) || []);
+          ordersList = items
             .filter(o => !isClosedOcStatus(o))
             .map(o => {
-              const { baseUsd, tipUsd, totalUsd } = extractOrderAmounts(o);
-              const customerName = String(o.client?.name || o.customer?.name || o.customer_name || '').trim();
-              const areaLabel = o.address?.area ? ` • ${o.address.area}` : '';
-              const dateForTime = o.created_at || o.scheduled_at || o.delivery?.scheduled_at || '';
+              const amt = extractOrderAmounts(o);
+              const customerName = String((o && ((o.client && o.client.name) || (o.customer && o.customer.name) || o.customer_name)) || '').trim();
+              const areaLabel = (o && o.address && o.address.area) ? ' • ' + o.address.area : '';
+              const dateForTime = (o && (o.created_at || o.scheduled_at || (o.delivery && o.delivery.scheduled_at))) || '';
               return {
-                id: String(o.daily_id ?? o.code ?? o.order_number ?? o.id ?? 'S/N'),
-                customerName,
-                type: mapOrderType(o.service_type || o.type || o.delivery_type),
+                id: String((o && (o.daily_id || o.code || o.order_number || o.id)) || 'S/N'),
+                customerName: customerName,
+                type: mapOrderType(o && (o.service_type || o.type || o.delivery_type)),
                 timeAgo: formatOrderTime(dateForTime),
-                baseUsd,
-                tipUsd,
-                usdAmount: totalUsd,
-                itemsSummary: `${o.notes || 'Pedido OlaClick'}${areaLabel}`
+                baseUsd: amt.baseUsd,
+                tipUsd: amt.tipUsd,
+                usdAmount: amt.totalUsd,
+                itemsSummary: ((o && o.notes) || 'Pedido OlaClick') + areaLabel
               };
             })
             .filter(o => o.customerName && o.usdAmount > 0);
-
-          ordersList = mapped;
           persistOrders();
         }
       } catch (_) {}
-      renderOrders(); btn?.classList.remove('opacity-60');
+      renderOrders();
+      if (btn) btn.classList.remove('opacity-60');
     }
 
     function openAddOrderModal() { document.getElementById('addOrderModal').classList.remove('hidden'); }
     function closeAddOrderModal() { document.getElementById('addOrderModal').classList.add('hidden'); }
     function saveNewOrder() {
       const baseUsd = parseFloat(document.getElementById('newOrderUsd').value);
-      const tipUsd = parseFloat(document.getElementById('newOrderTip')?.value || '0') || 0;
+      const tipUsd = parseFloat(document.getElementById('newOrderTip').value || '0') || 0;
       const customerName = document.getElementById('newOrderCustomer').value.trim();
       if (!baseUsd || baseUsd <= 0 || !customerName) return showToast('Completa cliente y monto', 'warning');
       const usdAmount = Number((baseUsd + tipUsd).toFixed(2));
       ordersList.unshift({
         id: document.getElementById('newOrderId').value.trim() || String(ordersList.length + 1),
-        customerName,
+        customerName: customerName,
         type: document.getElementById('newOrderType').value,
         timeAgo: new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }),
-        baseUsd,
-        tipUsd,
-        usdAmount,
+        baseUsd: baseUsd,
+        tipUsd: tipUsd,
+        usdAmount: usdAmount,
         itemsSummary: document.getElementById('newOrderItems').value.trim() || 'Orden manual'
       });
       document.getElementById('newOrderTip').value = '';
       persistOrders(); closeAddOrderModal(); renderOrders();
     }
     function removeOrder(i) { ordersList.splice(i, 1); persistOrders(); renderOrders(); }
-    function buildShortPaymentLink({ usdAmount }) { return `${PAGO_MOVIL_CONFIG.clientViewBaseUrl}#c=${encodeURIComponent((usdAmount * currentBcvRate).toFixed(2))}`; }
-    function buildWhatsAppMessage({ usdAmount }) {
-      const bsTotal = usdAmount * currentBcvRate;
-      return `*Estos son los datos para el Pago Móvil:*\n\n💵 Bs. ${formatCleanBsAmount(bsTotal)}\n🏦 ${obtenerTextoBanco()}\n🪪 ${PAGO_MOVIL_CONFIG.cedula}\n📱 ${PAGO_MOVIL_CONFIG.telefono}\n\n*También puedes copiarlos más fácil aquí:*\n${buildShortPaymentLink({ usdAmount })}`;
+    function buildShortPaymentLink(opts) { return PAGO_MOVIL_CONFIG.clientViewBaseUrl + '#c=' + encodeURIComponent((opts.usdAmount * currentBcvRate).toFixed(2)); }
+    function buildWhatsAppMessage(opts) {
+      const bsTotal = opts.usdAmount * currentBcvRate;
+      return '*Estos son los datos para el Pago Móvil:*\n\n💵 Bs. ' + formatCleanBsAmount(bsTotal) + '\n🏦 ' + obtenerTextoBanco() + '\n🪪 ' + PAGO_MOVIL_CONFIG.cedula + '\n📱 ' + PAGO_MOVIL_CONFIG.telefono + '\n\n*También puedes copiarlos más fácil aquí:*\n' + buildShortPaymentLink(opts);
     }
     function updateQuickCalc() { const usd = parseFloat(document.getElementById('quickUsdInput').value) || 0; document.getElementById('quickBsResult').textContent = 'Bs. ' + formatBs(usd * currentBcvRate); }
     function copyQuickMessage() { const usd = parseFloat(document.getElementById('quickUsdInput').value); if (!usd || usd <= 0) return showToast('Escribe el monto en USD', 'warning'); copyToClipboard(buildWhatsAppMessage({ usdAmount: usd })); }
     function sendQuickWhatsAppLink() { const usd = parseFloat(document.getElementById('quickUsdInput').value); if (!usd || usd <= 0) return showToast('Escribe el monto en USD', 'warning'); openWhatsAppLink(document.getElementById('quickPhoneInput').value, buildWhatsAppMessage({ usdAmount: usd })); }
 
     function handleOrderCopy(index) {
-      const o = ordersList[index];
-      if (!o) return;
-      const tipNote = o.tipUsd > 0 ? ` (incluye propina $${o.tipUsd.toFixed(2)})` : '';
-      copyToClipboard(buildWhatsAppMessage({ usdAmount: o.usdAmount }), `¡Mensaje copiado! Total $${o.usdAmount.toFixed(2)}${tipNote}`);
+      const o = ordersList[index]; if (!o) return;
+      const tipNote = o.tipUsd > 0 ? ' (incluye propina $' + o.tipUsd.toFixed(2) + ')' : '';
+      copyToClipboard(buildWhatsAppMessage({ usdAmount: o.usdAmount }), '¡Mensaje copiado! Total $' + o.usdAmount.toFixed(2) + tipNote);
     }
-
     function handleOrderWhatsApp(index) {
-      const o = ordersList[index];
-      if (!o) return;
+      const o = ordersList[index]; if (!o) return;
       openWhatsAppLink('', buildWhatsAppMessage({ usdAmount: o.usdAmount }));
     }
 
     function updateTipsSummaryBadge() {
-      const badge = document.getElementById('tipsSummaryBadge');
-      if (!badge) return;
+      const badge = document.getElementById('tipsSummaryBadge'); if (!badge) return;
       const totalTipUsd = ordersList.reduce((acc, o) => acc + toNum(o.tipUsd), 0);
       const totalTipBs = totalTipUsd * currentBcvRate;
-      badge.textContent = `Propinas: $${totalTipUsd.toFixed(2)} (Bs. ${formatBs(totalTipBs)})`;
+      badge.textContent = 'Propinas: $' + totalTipUsd.toFixed(2) + ' (Bs. ' + formatBs(totalTipBs) + ')';
     }
 
     function renderOrders() {
       updateTipsSummaryBadge();
-      const el = document.getElementById('ordersContainer');
-      if (!el) return;
+      const el = document.getElementById('ordersContainer'); if (!el) return;
       if (!ordersList.length) {
         el.innerHTML = '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-sm">No hay pedidos cargados. Usa <strong>Nueva Orden</strong>, <strong>Actualizar</strong> o la calculadora abajo.</div>';
         return;
@@ -747,66 +694,60 @@
         const totalUsd = toNum(o.usdAmount);
         const baseUsd = o.baseUsd !== undefined ? toNum(o.baseUsd) : Math.max(0, totalUsd - tipUsd);
         const badgeStyle = getOrderTypeBadgeStyle(o.type);
-        const cleanSummary = String(o.itemsSummary || '');
-        const timeLabel = o.timeAgo || 'Reciente';
-        return `
-          <article class="bg-slate-900 border ${tipUsd > 0 ? 'border-emerald-500/40' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
-            <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-800">
-              <div class="min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="font-extrabold text-white">#${escapeHtml(o.id)}</span>
-                  <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${badgeStyle}">${escapeHtml(o.type)}</span>
-                  <span class="text-xs text-slate-400">• ${escapeHtml(timeLabel)}</span>
-                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${tipUsd > 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-slate-800 text-slate-400 border border-slate-700'}">
-                    Propina: $${tipUsd.toFixed(2)} (Bs. ${formatBs(tipBs)})
-                  </span>
-                </div>
-                <h3 class="font-bold text-white mt-1">${escapeHtml(o.customerName)}</h3>
-                <p class="text-xs text-slate-400 truncate max-w-md">${escapeHtml(cleanSummary)}</p>
-                <p class="text-[11px] text-slate-400 mt-1 tabular-nums">
-                  Subtotal: $${baseUsd.toFixed(2)} · Propina: <strong class="${tipUsd > 0 ? 'text-emerald-300' : 'text-slate-300'}">$${tipUsd.toFixed(2)}</strong>
-                </p>
-              </div>
-              <div class="flex items-start gap-2">
-                <div class="text-right bg-slate-950 px-3 py-2 rounded-xl border border-slate-800">
-                  <span class="text-xs text-slate-400 block">Ref total: $${totalUsd.toFixed(2)}</span>
-                  <span class="text-xl font-extrabold text-emerald-400 tabular-nums">Bs. ${formatBs(totalUsd * currentBcvRate)}</span>
-                </div>
-                <button onclick="removeOrder(${i})" class="text-slate-500 hover:text-rose-400 p-1.5"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-              </div>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button onclick="handleOrderCopy(${i})" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm py-2.5 rounded-xl">Copiar Texto</button>
-              <button onclick="handleOrderWhatsApp(${i})" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm py-2.5 rounded-xl">WhatsApp Enlace</button>
-            </div>
-          </article>
-        `;
+        const tipClass = tipUsd > 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-slate-800 text-slate-400 border border-slate-700';
+        const cardBorder = tipUsd > 0 ? 'border-emerald-500/40' : 'border-slate-800';
+        return (
+          '<article class="bg-slate-900 border ' + cardBorder + ' rounded-2xl p-4 space-y-3">' +
+            '<div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-800">' +
+              '<div class="min-w-0">' +
+                '<div class="flex items-center gap-2 flex-wrap">' +
+                  '<span class="font-extrabold text-white">#' + escapeHtml(o.id) + '</span>' +
+                  '<span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ' + badgeStyle + '">' + escapeHtml(o.type) + '</span>' +
+                  '<span class="text-xs text-slate-400">• ' + escapeHtml(o.timeAgo || 'Reciente') + '</span>' +
+                  '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ' + tipClass + '">Propina: $' + tipUsd.toFixed(2) + ' (Bs. ' + formatBs(tipBs) + ')</span>' +
+                '</div>' +
+                '<h3 class="font-bold text-white mt-1">' + escapeHtml(o.customerName) + '</h3>' +
+                '<p class="text-xs text-slate-400 truncate max-w-md">' + escapeHtml(o.itemsSummary || '') + '</p>' +
+                '<p class="text-[11px] text-slate-400 mt-1 tabular-nums">Subtotal: $' + baseUsd.toFixed(2) + ' · Propina: <strong class="' + (tipUsd > 0 ? 'text-emerald-300' : 'text-slate-300') + '">$' + tipUsd.toFixed(2) + '</strong></p>' +
+              '</div>' +
+              '<div class="flex items-start gap-2">' +
+                '<div class="text-right bg-slate-950 px-3 py-2 rounded-xl border border-slate-800">' +
+                  '<span class="text-xs text-slate-400 block">Ref total: $' + totalUsd.toFixed(2) + '</span>' +
+                  '<span class="text-xl font-extrabold text-emerald-400 tabular-nums">Bs. ' + formatBs(totalUsd * currentBcvRate) + '</span>' +
+                '</div>' +
+                '<button onclick="removeOrder(' + i + ')" class="text-slate-500 hover:text-rose-400 p-1.5"><i data-lucide="trash-2" class="w-4 h-4"></i></button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+              '<button onclick="handleOrderCopy(' + i + ')" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm py-2.5 rounded-xl">Copiar Texto</button>' +
+              '<button onclick="handleOrderWhatsApp(' + i + ')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm py-2.5 rounded-xl">WhatsApp Enlace</button>' +
+            '</div>' +
+          '</article>'
+        );
       }).join('');
       refreshIcons();
     }
 
     function openWhatsAppLink(rawPhone, msg) {
       const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-      if (mobile) { const digits = String(rawPhone || '').replace(/\D/g, '').replace(/^0(\d{10})$/, '58$1'); window.open(digits ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank'); return; }
+      if (mobile) { const digits = String(rawPhone || '').replace(/\D/g, '').replace(/^0(\d{10})$/, '58$1'); window.open(digits ? 'https://wa.me/' + digits + '?text=' + encodeURIComponent(msg) : 'https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); return; }
       copyToClipboard(msg, 'Datos copiados al portapapeles (modo PC).');
     }
-    async function copyToClipboard(text, msg = '¡Mensaje copiado!') { try { await navigator.clipboard.writeText(text); showToast(msg); } catch (_) {} }
-    function showToast(msg, type = 'success') { const c = document.getElementById('toastContainer'); const d = document.createElement('div'); d.className = `toast-enter px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold ${type === 'warning' ? 'bg-amber-600 border-amber-400 text-white' : 'bg-emerald-600 border-emerald-400 text-white'}`; d.textContent = msg; c.innerHTML = ''; c.appendChild(d); setTimeout(() => d.remove(), 3000); }
+    async function copyToClipboard(text, msg) { try { await navigator.clipboard.writeText(text); showToast(msg || '¡Mensaje copiado!'); } catch (_) {} }
+    function showToast(msg, type) { const c = document.getElementById('toastContainer'); const d = document.createElement('div'); d.className = 'toast-enter px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold ' + (type === 'warning' ? 'bg-amber-600 border-amber-400 text-white' : 'bg-emerald-600 border-emerald-400 text-white'); d.textContent = msg; c.innerHTML = ''; c.appendChild(d); setTimeout(() => d.remove(), 3000); }
 
-    function setKvPill(text, tone = 'neutral') {
+    function setKvPill(text, tone) {
       const p = document.getElementById('kv-sync-pill'); if (!p) return; p.textContent = text;
       p.className = tone === 'ok' ? 'text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : tone === 'warn' ? 'text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
     }
     function sanitizeOrdersList(list) {
       if (!Array.isArray(list)) return [];
       const todayStr = getCaracasTodayStr();
-      return list
-        .map(o => ({ ...o, name: String(o.name || '').replace(/^#[^·]+·\s*/, '') }))
-        .filter(o => {
-          if (!o.done) return true;
-          const parts = formatCaracasDateTimeParts(o.reqTs || o.readyTs);
-          return !parts || parts.dateStr >= todayStr;
-        });
+      return list.filter(o => {
+        if (!o.done) return true;
+        const parts = formatCaracasDateTimeParts(o.reqTs || o.readyTs);
+        return !parts || parts.dateStr >= todayStr;
+      });
     }
     function saveDispatchLocal() { try { localStorage.setItem(STORAGE_KEYS.dispatch, JSON.stringify({ orders: dispatchState.orders, sound: dispatchState.sound, updatedAt: dispatchState.updatedAt })); } catch (_) {} }
     function saveDispatchAndSync() { dispatchState.updatedAt = Date.now(); saveDispatchLocal(); pushDispatchToServer(); }
@@ -822,11 +763,11 @@
     async function pullDispatchFromServer() {
       if (isPushingDispatch || isPullingDispatch) return; isPullingDispatch = true;
       try {
-        const r = await fetch(`${DISPATCH_SYNC_URL}?_t=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) throw new Error();
-        const data = await r.json(); const remote = sanitizeOrdersList(data?.orders); const remoteUpdated = Number(data?.updatedAt) || 0;
+        const r = await fetch(DISPATCH_SYNC_URL + '?_t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error();
+        const data = await r.json(); const remote = sanitizeOrdersList(data && data.orders); const remoteUpdated = Number((data && data.updatedAt) || 0);
         if (remoteUpdated > dispatchState.updatedAt || (remoteUpdated === 0 && remote.length && JSON.stringify(remote) !== JSON.stringify(dispatchState.orders))) {
           dispatchState.orders = remote; dispatchState.updatedAt = remoteUpdated || Date.now();
-          if (typeof data?.sound === 'boolean') { dispatchState.sound = data.sound; syncSoundButton(); }
+          if (typeof (data && data.sound) === 'boolean') { dispatchState.sound = data.sound; syncSoundButton(); }
           saveDispatchLocal(); renderDispatch();
         }
         setKvPill('SYNC: KV OK', 'ok');
@@ -840,15 +781,15 @@
       b.textContent = dispatchState.sound ? 'ALARMA ON' : 'SILENCIO';
       b.className = dispatchState.sound ? 'px-3 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-black transition' : 'px-3 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-black transition';
     }
-    function setNow() { const now = new Date(); const dEl = document.getElementById('inp-date'); if (dEl && !dEl.value) dEl.value = getCaracasTodayStr(); document.getElementById('inp-time').value = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`; updatePreview(); }
+    function setNow() { const now = new Date(); const dEl = document.getElementById('inp-date'); if (dEl && !dEl.value) dEl.value = getCaracasTodayStr(); document.getElementById('inp-time').value = pad2(now.getHours()) + ':' + pad2(now.getMinutes()); updatePreview(); }
     function parseTime(str, isTarget) {
-      const now = new Date(), dateStr = (document.getElementById('inp-date')?.value || getCaracasTodayStr()).trim(), [y, m, d] = dateStr.split('-').map(Number), [hh, mm] = (str || '').split(':').map(Number);
-      const dt = new Date(y || now.getFullYear(), (m || (now.getMonth() + 1)) - 1, d || now.getDate(), isNaN(hh) ? now.getHours() : hh, isNaN(mm) ? now.getMinutes() : mm, 0, 0);
+      const now = new Date(), dateStr = (document.getElementById('inp-date').value || getCaracasTodayStr()).trim(), parts = dateStr.split('-').map(Number), tParts = (str || '').split(':').map(Number);
+      const dt = new Date(parts[0] || now.getFullYear(), (parts[1] || (now.getMonth() + 1)) - 1, parts[2] || now.getDate(), isNaN(tParts[0]) ? now.getHours() : tParts[0], isNaN(tParts[1]) ? now.getMinutes() : tParts[1], 0, 0);
       if (dateStr === getCaracasTodayStr() && isTarget && dt.getTime() < now.getTime() - 2 * 3600000) dt.setDate(dt.getDate() + 1);
       return dt;
     }
-    function calcTimes() { const prep = parseInt(document.getElementById('inp-prep').value, 10) || 45, lead = parseInt(document.getElementById('inp-lead').value, 10) || 15, readyDate = dispatchState.mode === 'target' ? parseTime(document.getElementById('inp-time').value, true) : new Date(parseTime(document.getElementById('inp-time').value, false).getTime() + prep * 60000); return { readyDate, reqDate: new Date(readyDate.getTime() - lead * 60000) }; }
-    function updatePreview() { const { readyDate, reqDate } = calcTimes(); document.getElementById('prev-ready').textContent = fmt12(readyDate); document.getElementById('prev-req').textContent = fmt12(reqDate); }
+    function calcTimes() { const prep = parseInt(document.getElementById('inp-prep').value, 10) || 45, lead = parseInt(document.getElementById('inp-lead').value, 10) || 15, readyDate = dispatchState.mode === 'target' ? parseTime(document.getElementById('inp-time').value, true) : new Date(parseTime(document.getElementById('inp-time').value, false).getTime() + prep * 60000); return { readyDate: readyDate, reqDate: new Date(readyDate.getTime() - lead * 60000) }; }
+    function updatePreview() { const t = calcTimes(); document.getElementById('prev-ready').textContent = fmt12(t.readyDate); document.getElementById('prev-req').textContent = fmt12(t.reqDate); }
     function setMode(m) {
       dispatchState.mode = m; const isTarget = m === 'target';
       document.getElementById('mode-target').className = isTarget ? 'px-3 py-1 rounded-lg text-xs font-extrabold bg-amber-500 text-slate-950' : 'px-3 py-1 rounded-lg text-xs font-extrabold bg-slate-800 text-amber-300';
@@ -858,8 +799,8 @@
     }
     function addOrder() {
       unlockAudio();
-      const { readyDate, reqDate } = calcTimes(); const matchedOc = selectedOcUid ? availableOcOrders.find(oc => oc.uid === selectedOcUid) : null;
-      dispatchState.orders.unshift({ id: `${Date.now()}_${Math.floor(Math.random() * 1000)}`, sourceUid: matchedOc ? matchedOc.uid : undefined, name: document.getElementById('inp-name').value.trim() || `Pedido #${dispatchState.orders.length + 1}`, readyTs: readyDate.getTime(), reqTs: reqDate.getTime(), done: false });
+      const t = calcTimes(), matchedOc = selectedOcUid ? availableOcOrders.find(oc => oc.uid === selectedOcUid) : null;
+      dispatchState.orders.unshift({ id: Date.now() + '_' + Math.floor(Math.random() * 1000), sourceUid: matchedOc ? matchedOc.uid : undefined, name: document.getElementById('inp-name').value.trim() || ('Pedido #' + (dispatchState.orders.length + 1)), readyTs: t.readyDate.getTime(), reqTs: t.reqDate.getTime(), done: false });
       selectedOcUid = null; document.getElementById('inp-name').value = ''; document.getElementById('manual-panel').open = false;
       saveDispatchAndSync(); renderDispatch();
     }
@@ -867,53 +808,39 @@
     function removeDispatchOrder(id) { dispatchState.orders = dispatchState.orders.filter(x => x.id !== id); saveDispatchAndSync(); renderDispatch(); }
 
     function isClosedOcStatus(raw) {
-      const s = String(raw?.status ?? raw?.order_status ?? raw?.state ?? '').trim().toLowerCase();
-      const pay = String(raw?.payment_status ?? '').trim().toLowerCase();
-      const closedKeywords = [
-        'closed', 'cerrado', 'completed', 'completado', 'delivered', 'entregado',
-        'cancelled', 'canceled', 'cancelado', 'rejected', 'rechazado',
-        'finished', 'finalizado', 'finalized', 'archived', 'despachado', 'done'
-      ];
-      return (
-        raw?.closed === true ||
-        raw?.completed === true ||
-        raw?.archived === true ||
-        closedKeywords.some(k => s === k || s.includes(k)) ||
-        (s === 'finalized' && pay === 'paid')
-      );
+      const s = String((raw && (raw.status || raw.order_status || raw.state)) || '').trim().toLowerCase();
+      const pay = String((raw && raw.payment_status) || '').trim().toLowerCase();
+      const closedKeywords = ['closed', 'cerrado', 'completed', 'completado', 'delivered', 'entregado', 'cancelled', 'canceled', 'cancelado', 'rejected', 'rechazado', 'finished', 'finalizado', 'finalized', 'archived', 'despachado', 'done'];
+      return Boolean((raw && (raw.closed || raw.completed || raw.archived)) || closedKeywords.some(k => s === k || s.indexOf(k) !== -1) || (s === 'finalized' && pay === 'paid'));
     }
     function getHiddenOcUids() { try { return new Set(JSON.parse(localStorage.getItem(STORAGE_KEYS.ocHidden) || '[]')); } catch (_) { return new Set(); } }
     function hideOcOrder(encodedUid) { const h = getHiddenOcUids(); h.add(decodeURIComponent(encodedUid)); try { localStorage.setItem(STORAGE_KEYS.ocHidden, JSON.stringify(Array.from(h))); } catch (_) {} renderOcOrdersList(); }
 
     function normalizeOcItem(raw) {
-      const customerName = raw.customerName || raw.client?.name || raw.customer?.name || raw.customer_name || 'Cliente';
-      const orderNum = String(raw.daily_id ?? raw.order_number ?? raw.code ?? raw.id ?? '');
+      const customerName = raw.customerName || (raw.client && raw.client.name) || (raw.customer && raw.customer.name) || raw.customer_name || 'Cliente';
+      const orderNum = String(raw.daily_id || raw.order_number || raw.code || raw.id || '');
       const type = raw.type || mapOrderType(raw.service_type || raw.delivery_type);
-      const area = raw.area || raw.address?.area || '';
+      const area = raw.area || (raw.address && raw.address.area) || '';
       const createdAt = raw.createdAt || raw.created_at || '';
-      const scheduledRaw = raw.scheduled_at || raw.scheduledAt || raw.delivery?.scheduled_at || '';
+      const scheduledRaw = raw.scheduled_at || raw.scheduledAt || (raw.delivery && raw.delivery.scheduled_at) || '';
       const todayStr = getCaracasTodayStr();
       const createdParts = formatCaracasDateTimeParts(createdAt);
       const schedParts = formatCaracasDateTimeParts(scheduledRaw);
       const isFutureScheduled = Boolean(schedParts && schedParts.dateStr > todayStr);
-      const { tipUsd, totalUsd } = extractOrderAmounts(raw);
-      const totalLabel = totalUsd > 0 ? `$${totalUsd.toFixed(2)}` : '';
+      const amt = extractOrderAmounts(raw);
+      const totalLabel = amt.totalUsd > 0 ? '$' + amt.totalUsd.toFixed(2) : '';
       const closed = Boolean(raw.closed) || isClosedOcStatus(raw);
-      const whenBadge = schedParts
-        ? `${schedParts.dateStr === todayStr ? 'Hoy' : schedParts.shortDate} · ${schedParts.time12}`
-        : (createdParts ? `${createdParts.dateStr === todayStr ? 'Hoy' : createdParts.shortDate} · ${createdParts.time12}` : 'Hoy');
-      const uid = `${orderNum}__${customerName}__${scheduledRaw || createdAt || whenBadge}`;
-      return { uid, id: orderNum, customerName, type, area, schedParts, isFutureScheduled, whenBadge, totalLabel, tipUsd, closed };
+      const whenBadge = schedParts ? ((schedParts.dateStr === todayStr ? 'Hoy' : schedParts.shortDate) + ' · ' + schedParts.time12) : (createdParts ? ((createdParts.dateStr === todayStr ? 'Hoy' : createdParts.shortDate) + ' · ' + createdParts.time12) : 'Hoy');
+      const uid = orderNum + '__' + customerName + '__' + (scheduledRaw || createdAt || whenBadge);
+      return { uid: uid, id: orderNum, customerName: customerName, type: type, area: area, schedParts: schedParts, isFutureScheduled: isFutureScheduled, whenBadge: whenBadge, totalLabel: totalLabel, tipUsd: amt.tipUsd, closed: closed };
     }
 
     function renderOcOrdersList() {
-      const wrap = document.getElementById('oc-orders-wrap');
-      if (!wrap) return;
-      const onlyDelivery = document.getElementById('chk-only-delivery')?.checked ?? true;
+      const wrap = document.getElementById('oc-orders-wrap'); if (!wrap) return;
+      const onlyDelivery = document.getElementById('chk-only-delivery').checked;
       const hidden = getHiddenOcUids();
       const dispatched = new Set(dispatchState.orders.filter(o => o.sourceUid).map(o => o.sourceUid));
       const seenUids = new Set();
-
       const list = availableOcOrders.filter(o => {
         if (o.closed || hidden.has(o.uid) || dispatched.has(o.uid)) return false;
         if (onlyDelivery && String(o.type).toLowerCase() !== 'delivery') return false;
@@ -921,80 +848,56 @@
         seenUids.add(o.uid);
         return true;
       });
-
-      if (!list.length) {
-        wrap.innerHTML = '<div class="col-span-full bg-slate-950/70 border border-dashed border-slate-800 rounded-xl p-3 text-center text-xs text-slate-400">No hay pedidos pendientes por gestionar en OlaClick.</div>';
-        return;
-      }
-
-      wrap.innerHTML = list.map(oc => `
-        <div class="bg-slate-950 border ${oc.isFutureScheduled ? 'border-amber-500/40' : 'border-slate-800'} rounded-xl p-3 flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 text-[11px] font-bold flex-wrap">
-              <span class="text-sky-400 uppercase">${escapeHtml(oc.type)}</span>
-              <span class="${oc.isFutureScheduled ? 'text-amber-300 font-black' : 'text-slate-400'}">• ${escapeHtml(oc.whenBadge)}</span>
-              ${oc.id ? `<span class="text-slate-400">• #${escapeHtml(oc.id)}</span>` : ''}
-              ${oc.totalLabel ? `<span class="text-slate-400">• ${escapeHtml(oc.totalLabel)}</span>` : ''}
-              ${oc.tipUsd > 0 ? `<span class="text-emerald-300">• Propina $${oc.tipUsd.toFixed(2)}</span>` : ''}
-            </div>
-            <div class="text-sm font-extrabold text-white truncate">${escapeHtml(oc.customerName)}${oc.area ? ' (' + escapeHtml(oc.area) + ')' : ''}</div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="importOcOrderToDispatch('${encodeURIComponent(oc.uid)}')" class="px-3 py-2 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-500 text-white">PEDIR MOTORIZADO</button>
-            <button type="button" onclick="hideOcOrder('${encodeURIComponent(oc.uid)}')" class="px-2 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">X</button>
-          </div>
-        </div>
-      `).join('');
+      if (!list.length) { wrap.innerHTML = '<div class="col-span-full bg-slate-950/70 border border-dashed border-slate-800 rounded-xl p-3 text-center text-xs text-slate-400">No hay pedidos pendientes por gestionar en OlaClick.</div>'; return; }
+      wrap.innerHTML = list.map(oc => (
+        '<div class="bg-slate-950 border ' + (oc.isFutureScheduled ? 'border-amber-500/40' : 'border-slate-800') + ' rounded-xl p-3 flex items-center justify-between gap-2">' +
+          '<div class="min-w-0">' +
+            '<div class="flex items-center gap-1.5 text-[11px] font-bold flex-wrap">' +
+              '<span class="text-sky-400 uppercase">' + escapeHtml(oc.type) + '</span>' +
+              '<span class="' + (oc.isFutureScheduled ? 'text-amber-300 font-black' : 'text-slate-400') + '">• ' + escapeHtml(oc.whenBadge) + '</span>' +
+              (oc.id ? '<span class="text-slate-400">• #' + escapeHtml(oc.id) + '</span>' : '') +
+              (oc.totalLabel ? '<span class="text-slate-400">• ' + escapeHtml(oc.totalLabel) + '</span>' : '') +
+              (oc.tipUsd > 0 ? '<span class="text-emerald-300">• Propina $' + oc.tipUsd.toFixed(2) + '</span>' : '') +
+            '</div>' +
+            '<div class="text-sm font-extrabold text-white truncate">' + escapeHtml(oc.customerName) + (oc.area ? ' (' + escapeHtml(oc.area) + ')' : '') + '</div>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5 shrink-0">' +
+            '<button type="button" onclick="importOcOrderToDispatch(\'' + encodeURIComponent(oc.uid) + '\')" class="px-3 py-2 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-500 text-white">PEDIR MOTORIZADO</button>' +
+            '<button type="button" onclick="hideOcOrder(\'' + encodeURIComponent(oc.uid) + '\')" class="px-2 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">X</button>' +
+          '</div>' +
+        '</div>'
+      )).join('');
     }
 
     function importOcOrderToDispatch(encodedUid) {
       const oc = availableOcOrders.find(x => x.uid === decodeURIComponent(encodedUid)); if (!oc) return; selectedOcUid = oc.uid; document.getElementById('manual-panel').open = true;
-      const tag = [oc.id ? `#${oc.id}` : '', oc.whenBadge].filter(Boolean).join(' · ');
-      document.getElementById('inp-name').value = `${oc.customerName}${oc.area ? ' (' + oc.area + ')' : ''}${tag ? ' [' + tag + ']' : ''}`;
-      document.getElementById('inp-date').value = oc.isFutureScheduled && oc.schedParts?.dateStr ? oc.schedParts.dateStr : getCaracasTodayStr();
-      if (oc.schedParts?.time24) { setMode('target'); document.getElementById('inp-time').value = oc.schedParts.time24; } updatePreview();
+      const tag = [oc.id ? '#' + oc.id : '', oc.whenBadge].filter(Boolean).join(' · ');
+      document.getElementById('inp-name').value = oc.customerName + (oc.area ? ' (' + oc.area + ')' : '') + (tag ? ' [' + tag + ']' : '');
+      document.getElementById('inp-date').value = (oc.isFutureScheduled && oc.schedParts && oc.schedParts.dateStr) ? oc.schedParts.dateStr : getCaracasTodayStr();
+      if (oc.schedParts && oc.schedParts.time24) { setMode('target'); document.getElementById('inp-time').value = oc.schedParts.time24; } updatePreview();
     }
 
     async function syncOrdersFromOlaClick() {
-      const btn = document.getElementById('btn-sync-olaclick');
-      btn?.classList.add('opacity-60');
+      const btn = document.getElementById('btn-sync-olaclick'); if (btn) btn.classList.add('opacity-60');
       try {
-        const startDate = getCaracasDateOffsetStr(-7);
-        const endDate = getCaracasDateOffsetStr(30);
-        const params = new URLSearchParams({
-          page: '1',
-          per_page: '50',
-          'filter[start_date]': startDate,
-          'filter[end_date]': endDate,
-          _ts: String(Date.now())
-        });
-        const r = await fetch(`${PAGO_MOVIL_CONFIG.olaclickProxyUrl}?${params.toString()}`, { cache: 'no-store', headers: { Accept: 'application/json' } });
+        const startDate = getCaracasDateOffsetStr(-7), endDate = getCaracasDateOffsetStr(30);
+        const params = new URLSearchParams({ page: '1', per_page: '50', 'filter[start_date]': startDate, 'filter[end_date]': endDate, _ts: String(Date.now()) });
+        const r = await fetch(PAGO_MOVIL_CONFIG.olaclickProxyUrl + '?' + params.toString(), { cache: 'no-store', headers: { Accept: 'application/json' } });
         if (!r.ok) throw new Error();
         const data = await r.json();
-        availableOcOrders = (Array.isArray(data) ? data : (data?.data || data?.orders || [])).map(normalizeOcItem);
+        availableOcOrders = (Array.isArray(data) ? data : ((data && (data.data || data.orders)) || [])).map(normalizeOcItem);
         const closedUids = new Set(availableOcOrders.filter(o => o.closed).map(o => o.uid));
         if (closedUids.size) {
           const prev = dispatchState.orders.length;
           dispatchState.orders = dispatchState.orders.filter(o => !o.sourceUid || !closedUids.has(o.sourceUid));
-          if (dispatchState.orders.length !== prev) {
-            saveDispatchAndSync();
-            renderDispatch();
-          }
+          if (dispatchState.orders.length !== prev) { saveDispatchAndSync(); renderDispatch(); }
         }
-
-        const hidden = getHiddenOcUids();
-        const dispatched = new Set(dispatchState.orders.filter(o => o.sourceUid).map(o => o.sourceUid));
-        const seen = new Set();
-        const openOrders = availableOcOrders.filter(o => {
-          if (o.closed || hidden.has(o.uid) || dispatched.has(o.uid)) return false;
-          if (seen.has(o.uid)) return false;
-          seen.add(o.uid);
-          return true;
-        });
-        document.getElementById('oc-sync-status').textContent = `Sincronizado (${openOrders.length} abiertos · ${startDate} a ${endDate})`;
+        const hidden = getHiddenOcUids(), dispatched = new Set(dispatchState.orders.filter(o => o.sourceUid).map(o => o.sourceUid)), seen = new Set();
+        const openOrders = availableOcOrders.filter(o => { if (o.closed || hidden.has(o.uid) || dispatched.has(o.uid) || seen.has(o.uid)) return false; seen.add(o.uid); return true; });
+        document.getElementById('oc-sync-status').textContent = 'Sincronizado (' + openOrders.length + ' abiertos · ' + startDate + ' a ' + endDate + ')';
       } catch (_) {}
       renderOcOrdersList();
-      btn?.classList.remove('opacity-60');
+      if (btn) btn.classList.remove('opacity-60');
     }
 
     function renderDispatch() {
@@ -1005,8 +908,8 @@
       wrap.innerHTML = dispatchState.orders.map(o => {
         const reqParts = formatCaracasDateTimeParts(o.reqTs), isFuture = Boolean(reqParts && reqParts.dateStr > todayStr), diff = o.reqTs - nowMs;
         if (!o.done && !isFuture && diff <= 0) alarmNeeded = true;
-        const minsLeft = Math.ceil(Math.abs(diff) / 60000), statusText = o.done ? 'MOTORIZADO PEDIDO' : (isFuture ? `PROGRAMADO ${reqParts.shortDate}` : (diff <= 0 ? `¡PEDIR YA! (hace ${minsLeft}m)` : `Faltan ~${minsLeft} min`)), datePrefix = (reqParts && reqParts.dateStr !== todayStr) ? `${reqParts.shortDate} · ` : '';
-        return `<div class="border-2 ${o.done ? 'bg-slate-900/60 border-slate-800 opacity-75' : (isFuture ? 'bg-slate-900 border-amber-500/50' : (diff <= 0 ? 'bg-red-950/70 border-red-500' : 'bg-slate-900 border-emerald-500/50'))} rounded-2xl p-4 space-y-3"><div class="flex items-center justify-between gap-2"><div><span class="text-[11px] font-black uppercase ${o.done ? 'text-sky-400' : (isFuture ? 'text-amber-300' : (diff <= 0 ? 'text-red-300' : 'text-emerald-400'))}">${statusText}</span><h3 class="text-base font-black text-white">${escapeHtml(o.name)}</h3></div><button type="button" onclick="removeDispatchOrder('${o.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs text-slate-300 font-bold">X</button></div><div class="flex justify-between text-xs bg-slate-950/80 p-2.5 rounded-xl"><span>Pedir: <strong class="text-amber-400 tabular-nums">${datePrefix}${fmt12(new Date(o.reqTs))}</strong></span><span>Sale: <strong class="text-slate-200 tabular-nums">${datePrefix}${fmt12(new Date(o.readyTs))}</strong></span></div>${!o.done ? `<button type="button" onclick="markDone('${o.id}')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs">MARCAR MOTORIZADO PEDIDO</button>` : ''}</div>`;
+        const minsLeft = Math.ceil(Math.abs(diff) / 60000), statusText = o.done ? 'MOTORIZADO PEDIDO' : (isFuture ? ('PROGRAMADO ' + reqParts.shortDate) : (diff <= 0 ? ('¡PEDIR YA! (hace ' + minsLeft + 'm)') : ('Faltan ~' + minsLeft + ' min'))), datePrefix = (reqParts && reqParts.dateStr !== todayStr) ? (reqParts.shortDate + ' · ') : '';
+        return '<div class="border-2 ' + (o.done ? 'bg-slate-900/60 border-slate-800 opacity-75' : (isFuture ? 'bg-slate-900 border-amber-500/50' : (diff <= 0 ? 'bg-red-950/70 border-red-500' : 'bg-slate-900 border-emerald-500/50'))) + ' rounded-2xl p-4 space-y-3"><div class="flex items-center justify-between gap-2"><div><span class="text-[11px] font-black uppercase ' + (o.done ? 'text-sky-400' : (isFuture ? 'text-amber-300' : (diff <= 0 ? 'text-red-300' : 'text-emerald-400'))) + '">' + statusText + '</span><h3 class="text-base font-black text-white">' + escapeHtml(o.name) + '</h3></div><button type="button" onclick="removeDispatchOrder(\'' + o.id + '\')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs text-slate-300 font-bold">X</button></div><div class="flex justify-between text-xs bg-slate-950/80 p-2.5 rounded-xl"><span>Pedir: <strong class="text-amber-400 tabular-nums">' + datePrefix + fmt12(new Date(o.reqTs)) + '</strong></span><span>Sale: <strong class="text-slate-200 tabular-nums">' + datePrefix + fmt12(new Date(o.readyTs)) + '</strong></span></div>' + (!o.done ? '<button type="button" onclick="markDone(\'' + o.id + '\')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs">MARCAR MOTORIZADO PEDIDO</button>' : '') + '</div>';
       }).join('');
       updateAlarmVisuals(alarmNeeded && dispatchState.sound);
       if (alarmNeeded) triggerHardAlarm();
@@ -1017,65 +920,48 @@
       const today = getCaracasTodayStr();
       if (lastObservedDay && lastObservedDay !== today) {
         lastObservedDay = today;
-        try {
-          localStorage.removeItem(STORAGE_KEYS.orders);
-          localStorage.removeItem(STORAGE_KEYS.ocHidden);
-        } catch (_) {}
+        try { localStorage.removeItem(STORAGE_KEYS.orders); localStorage.removeItem(STORAGE_KEYS.ocHidden); } catch (_) {}
         ordersList = [];
         dispatchState.orders = sanitizeOrdersList(dispatchState.orders);
         saveDispatchLocal();
-        const dEl = document.getElementById('inp-date');
-        if (dEl) dEl.value = today;
-        renderOrders();
-        renderDispatch();
-        loadOrders();
-        syncOrdersFromOlaClick();
-        pullDispatchFromServer();
-      } else {
-        lastObservedDay = today;
-      }
+        const dEl = document.getElementById('inp-date'); if (dEl) dEl.value = today;
+        renderOrders(); renderDispatch(); loadOrders(); syncOrdersFromOlaClick(); pullDispatchFromServer();
+      } else { lastObservedDay = today; }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      try {
-        const route = parseClientRoute();
-        if (route.active) { document.getElementById('posAppView').classList.add('hidden'); document.getElementById('clientView').classList.remove('hidden'); initTemporaryClientView(route); return; }
-        enforceBuildVersion();
-        lastObservedDay = getCaracasTodayStr();
-        refreshIcons();
-        ordersList = loadOrdersLocal();
-        loadDispatchLocal(); syncSoundButton(); setNow(); updateRateDisplay('Caché'); renderOrders(); renderDispatch();
-        try { switchTab(sessionStorage.getItem(STORAGE_KEYS.tab) || 'cobro'); } catch (_) { switchTab('cobro'); }
+      const route = parseClientRoute();
+      if (route.active) { document.getElementById('posAppView').classList.add('hidden'); document.getElementById('clientView').classList.remove('hidden'); initTemporaryClientView(route); return; }
+      lastObservedDay = getCaracasTodayStr();
+      refreshIcons();
+      ordersList = loadOrdersLocal();
+      loadDispatchLocal(); syncSoundButton(); setNow(); updateRateDisplay('Caché'); renderOrders(); renderDispatch();
+      try { switchTab(sessionStorage.getItem(STORAGE_KEYS.tab) || 'cobro'); } catch (_) { switchTab('cobro'); }
 
-        document.getElementById('mode-accept').addEventListener('click', () => setMode('accept'));
-        document.getElementById('mode-target').addEventListener('click', () => setMode('target'));
-        document.getElementById('btn-now').addEventListener('click', setNow);
-        document.getElementById('btn-add').addEventListener('click', addOrder);
-        document.getElementById('inp-date').addEventListener('change', updatePreview);
-        document.getElementById('inp-time').addEventListener('input', updatePreview);
-        document.getElementById('inp-prep').addEventListener('input', updatePreview);
-        document.getElementById('inp-lead').addEventListener('input', updatePreview);
-        document.getElementById('btn-sync-olaclick').addEventListener('click', syncOrdersFromOlaClick);
-        document.getElementById('chk-only-delivery').addEventListener('change', renderOcOrdersList);
-        document.getElementById('btn-sound').addEventListener('click', () => {
-          unlockAudio();
-          dispatchState.sound = !dispatchState.sound; syncSoundButton(); saveDispatchAndSync(); renderDispatch();
-          if (dispatchState.sound) { dispatchState.lastAlarm = 0; triggerHardAlarm(); }
-        });
-        document.addEventListener('visibilitychange', () => {
-          if (!document.hidden) { unlockAudio(); checkDayRollover(); pullDispatchFromServer(); renderDispatch(); }
-        });
+      document.getElementById('mode-accept').addEventListener('click', () => setMode('accept'));
+      document.getElementById('mode-target').addEventListener('click', () => setMode('target'));
+      document.getElementById('btn-now').addEventListener('click', setNow);
+      document.getElementById('btn-add').addEventListener('click', addOrder);
+      document.getElementById('inp-date').addEventListener('change', updatePreview);
+      document.getElementById('inp-time').addEventListener('input', updatePreview);
+      document.getElementById('inp-prep').addEventListener('input', updatePreview);
+      document.getElementById('inp-lead').addEventListener('input', updatePreview);
+      document.getElementById('btn-sync-olaclick').addEventListener('click', syncOrdersFromOlaClick);
+      document.getElementById('chk-only-delivery').addEventListener('change', renderOcOrdersList);
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        unlockAudio();
+        dispatchState.sound = !dispatchState.sound; syncSoundButton(); saveDispatchAndSync(); renderDispatch();
+        if (dispatchState.sound) { dispatchState.lastAlarm = 0; triggerHardAlarm(); }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) { unlockAudio(); checkDayRollover(); pullDispatchFromServer(); renderDispatch(); }
+      });
 
-        fetchBCVRate(false); pullDispatchFromServer(); syncOrdersFromOlaClick(); loadOrders();
-        document.getElementById('clock').textContent = fmtClock(new Date());
-        setInterval(() => { document.getElementById('clock').textContent = fmtClock(new Date()); renderDispatch(); }, 1000);
-        setInterval(pullDispatchFromServer, SYNC_POLL_MS);
-        setInterval(checkDayRollover, 60000);
-      } catch (err) {
-        console.error('Init error:', err);
-        const el = document.getElementById('ordersContainer');
-        if (el) el.innerHTML = `<div class="bg-red-950/60 border border-red-500/40 rounded-2xl p-4 text-xs text-red-200">Error de inicialización: ${escapeHtml(err?.message || err)}</div>`;
-      }
+      fetchBCVRate(false); pullDispatchFromServer(); syncOrdersFromOlaClick(); loadOrders();
+      document.getElementById('clock').textContent = fmtClock(new Date());
+      setInterval(() => { document.getElementById('clock').textContent = fmtClock(new Date()); renderDispatch(); }, 1000);
+      setInterval(pullDispatchFromServer, SYNC_POLL_MS);
+      setInterval(checkDayRollover, 60000);
     });
   </script>
 </body>
