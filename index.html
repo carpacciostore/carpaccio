@@ -615,7 +615,7 @@
       return { surcharge, discount };
     }
 
- function extractPaymentSurchargeUsd(o) {
+function extractPaymentSurchargeUsd(o) {
   var payments = (o && (o.payments || o.payment_methods || o.transactions)) || [];
   var fromList = 0;
   if (Array.isArray(payments)) {
@@ -629,7 +629,7 @@
     }
   }
   var direct = pickNum(
-    [o, o && o.totals, o && o.payment, o && o.charges],
+    [o, o && o.assigned_payment, o && o.totals, o && o.payment, o && o.charges],
     ['payment_surcharge', 'surcharge', 'payment_method_surcharge', 'fee_amount', 'fee', 'payment_fee', 'recargo']
   );
   return Number((direct || fromList || 0).toFixed(2));
@@ -642,7 +642,18 @@
       var payment = (o && o.payment) || {};
       var paymentMethod = (o && (o.payment_method || o.paymentMethod || o.payment_info)) || {};
 
-      var tipUsd = pickNum([o, totals, tipData, charges], ['total_tips', 'tip', 'tip_amount', 'tips']);
+      var tipUsd = pickNum(
+  [o, totals, tipData, charges, o && o.assigned_payment],
+  ['calculated_tip_usd', 'total_tips', 'tip', 'tip_amount', 'tips']
+);
+
+var ap = o && o.assigned_payment;
+if (!tipUsd && ap && Number(ap.tip_value) > 0) {
+  var baseRef = Number(o.total || o.subtotal || 0);
+  tipUsd = String(ap.tip_type || '').toUpperCase() === 'PERCENTAGE'
+    ? (baseRef * Number(ap.tip_value)) / 100
+    : Number(ap.tip_value);
+}
       var surchargeUsd = extractPaymentSurchargeUsd(o);
       if (!surchargeUsd) {
         surchargeUsd = pickNum(
