@@ -403,6 +403,21 @@
       return 0;
     }
 
+    function pickNum(objs, keys) {
+      for (var i = 0; i < objs.length; i++) {
+        var obj = objs[i];
+        if (!obj || typeof obj !== 'object') continue;
+        for (var j = 0; j < keys.length; j++) {
+          var k = keys[j];
+          if (Object.prototype.hasOwnProperty.call(obj, k) && obj[k] !== undefined && obj[k] !== null && obj[k] !== '') {
+            var n = toNum(obj[k]);
+            if (n !== 0) return n;
+          }
+        }
+      }
+      return 0;
+    }
+
     function switchTab(tab) {
       const isCobro = tab === 'cobro';
       document.getElementById('panel-cobro').classList.toggle('hidden', !isCobro);
@@ -588,7 +603,8 @@
       for (const item of arr) {
         if (!item || typeof item !== 'object') continue;
         const kind = String(item.type || item.kind || item.name || item.label || item.concept || '').toLowerCase();
-        const amt = toNum(item.amount ?? item.value ?? item.total ?? item.price ?? 0);
+        const rawAmt = item.amount !== undefined ? item.amount : (item.value !== undefined ? item.value : (item.total !== undefined ? item.total : item.price));
+        const amt = toNum(rawAmt);
         if (!amt) continue;
         if (amt < 0 || /desc|discount|promo|coupon|cupon/.test(kind)) {
           discount += Math.abs(amt);
@@ -601,37 +617,24 @@
 
     function extractOrderAmounts(o) {
       const totals = (o && o.totals) || {};
-      const charges = (o && o.charges) || {};
+      const charges = (o && o.charges && !Array.isArray(o.charges)) ? o.charges : {};
       const tipData = (o && o.tip_data) || {};
       const payment = (o && o.payment) || {};
 
-      const tipUsd = toNum(
-        (o && (o.total_tips ?? o.tip ?? o.tip_amount ?? o.tips)) ??
-        totals.tip ?? totals.tips ?? totals.tip_amount ??
-        tipData.amount ?? charges.tip ?? 0
-      );
-
-      let surchargeUsd = toNum(
-        (o && (o.surcharge ?? o.payment_surcharge ?? o.fee ?? o.payment_fee ?? o.service_charge ?? o.recargo)) ??
-        totals.surcharge ?? totals.fee ?? totals.recargo ??
-        charges.surcharge ?? charges.fee ?? payment.surcharge ?? payment.fee ?? 0
-      );
-
-      const rawDiscount = toNum(
-        (o && (o.discount ?? o.discounts ?? o.total_discounts ?? o.promo_discount ?? o.coupon_discount ?? o.descuento)) ??
-        totals.discount ?? totals.discounts ?? totals.descuento ?? 0
-      );
+      const tipUsd = pickNum([o, totals, tipData, charges], ['total_tips', 'tip', 'tip_amount', 'tips']);
+      let surchargeUsd = pickNum([o, totals, charges, payment], ['surcharge', 'payment_surcharge', 'fee', 'payment_fee', 'service_charge', 'recargo']);
+      const rawDiscount = pickNum([o, totals], ['discount', 'discounts', 'total_discounts', 'promo_discount', 'coupon_discount', 'descuento']);
       let discountUsd = Math.abs(rawDiscount);
 
-      const extraLists = [o && o.adjustments, o && o.fees, o && o.discounts_list, Array.isArray(charges) ? charges : null];
+      const extraLists = [o && o.adjustments, o && o.fees, o && o.discounts_list, (o && Array.isArray(o.charges)) ? o.charges : null];
       for (const list of extraLists) {
         const parsed = sumArrayAdjustments(list);
         if (!surchargeUsd && parsed.surcharge > 0) surchargeUsd = parsed.surcharge;
         if (!discountUsd && parsed.discount > 0) discountUsd = parsed.discount;
       }
 
-      const rawTotal = toNum((o && (o.total ?? o.amount ?? o.grand_total)) ?? totals.total ?? totals.grand_total ?? 0);
-      const explicitSubtotal = toNum((o && (o.subtotal ?? o.sub_total)) ?? totals.subtotal ?? totals.sub_total ?? 0);
+      const rawTotal = pickNum([o, totals], ['total', 'amount', 'grand_total']);
+      const explicitSubtotal = pickNum([o, totals], ['subtotal', 'sub_total']);
 
       const adjustmentUsd = surchargeUsd - discountUsd;
       let baseUsd = explicitSubtotal;
