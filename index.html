@@ -830,8 +830,6 @@ var totalUsd = Number((baseUsd + tipUsd + surchargeUsd).toFixed(2));
                   '<span class="font-extrabold text-white">#' + escapeHtml(o.id) + '</span>' +
                   '<span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ' + badgeStyle + '">' + escapeHtml(o.type) + '</span>' +
                   '<span class="text-xs text-slate-400">• ' + escapeHtml(o.timeAgo || 'Reciente') + '</span>' +
-                  '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ' + tipClass + '">Propina: $' + tipUsd.toFixed(2) + ' (Bs. ' + formatBs(tipBs) + ')</span>' +
-                  adjBadge +
                 '</div>' +
                 '<h3 class="font-bold text-white mt-1">' + escapeHtml(o.customerName) + '</h3>' +
                 '<p class="text-xs text-slate-400 truncate max-w-md">' + escapeHtml(o.itemsSummary || '') + '</p>' +
@@ -850,8 +848,7 @@ var totalUsd = Number((baseUsd + tipUsd + surchargeUsd).toFixed(2));
               '<button onclick="handleOrderWhatsApp(' + i + ')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm py-2.5 rounded-xl">WhatsApp Enlace</button>' +
             '</div>' +
           '</article>'
-        );
-      }).join('');
+        );      }).join('');
       refreshIcons();
     }
 
