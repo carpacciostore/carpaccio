@@ -378,15 +378,20 @@
       try { if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); } catch (_) {}
     }
 
-    function escapeHtml(str) {
-      var s = String(str == null ? '' : str);
-      return s
-        .split('&').join('&')
-        .split('<').join('<')
-        .split('>').join('>')
-        .split('"').join('"')
-        .split("'").join(''');
-    }
+ function escapeHtml(str) {
+  var s = String(str == null ? '' : str);
+  var amp = String.fromCharCode(38);
+  var lt = String.fromCharCode(60);
+  var gt = String.fromCharCode(62);
+  var quot = String.fromCharCode(34);
+  var apos = String.fromCharCode(39);
+  return s
+    .split(amp).join(amp + 'amp;')
+    .split(lt).join(amp + 'lt;')
+    .split(gt).join(amp + 'gt;')
+    .split(quot).join(amp + 'quot;')
+    .split(apos).join(amp + '#39;');
+}
 
     function toNum(val) {
       if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
