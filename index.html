@@ -610,23 +610,7 @@ function escapeHtml(str) {
       return { surcharge, discount };
     }
 
-    function extractOrderAmounts(o) {
-      const totals = (o && o.totals) || {};
-      const charges = (o && o.charges && !Array.isArray(o.charges)) ? o.charges : {};
-      const tipData = (o && o.tip_data) || {};
-      const payment = (o && o.payment) || {};
 
-      const tipUsd = pickNum([o, totals, tipData, charges], ['total_tips', 'tip', 'tip_amount', 'tips']);
-      let surchargeUsd = pickNum([o, totals, charges, payment], ['surcharge', 'payment_surcharge', 'fee', 'payment_fee', 'service_charge', 'recargo']);
-      const rawDiscount = pickNum([o, totals], ['discount', 'discounts', 'total_discounts', 'promo_discount', 'coupon_discount', 'descuento']);
-      let discountUsd = Math.abs(rawDiscount);
-
-      const extraLists = [o && o.adjustments, o && o.fees, o && o.discounts_list, (o && Array.isArray(o.charges)) ? o.charges : null];
-      for (const list of extraLists) {
-        const parsed = sumArrayAdjustments(list);
-        if (!surchargeUsd && parsed.surcharge > 0) surchargeUsd = parsed.surcharge;
-        if (!discountUsd && parsed.discount > 0) discountUsd = parsed.discount;
-      }
 
       const rawTotal = pickNum([o, totals], ['total', 'amount', 'grand_total']);
       const explicitSubtotal = pickNum([o, totals], ['subtotal', 'sub_total']);
@@ -651,7 +635,82 @@ function escapeHtml(str) {
         totalUsd: Number(totalUsd.toFixed(2))
       };
     }
+function extractPaymentSurchargeUsd(o) {
+      var payments = (o && (o.payments || o.payment_methods || o.transactions)) || [];
+      var fromList = 0;
+      if (Array.isArray(payments)) {
+        for (var i = 0; i < payments.length; i++) {
+          var p = payments[i];
+          if (!p || typeof p !== 'object') continue;
+          fromList += pickNum([p], [
+            'surcharge', 'payment_surcharge', 'fee', 'payment_fee',
+            'extra_amount', 'recargo', 'comision'
+          ]);
+        }
+      }
+      var direct = pickNum(
+        [o, o && o.totals, o && o.payment, o && o.charges],
+        ['surcharge', 'payment_surcharge', 'payment_method_surcharge', 'fee', 'payment_fee', 'recargo']
+      );
+      return Number((direct || fromList || 0).toFixed(2));
+    }
 
+    function extractOrderAmounts(o) {
+      var totals = (o && o.totals) || {};
+      var charges = (o && o.charges && !Array.isArray(o.charges)) ? o.charges : {};
+      var tipData = (o && o.tip_data) || {};
+      var payment = (o && o.payment) || {};
+      var paymentMethod = (o && (o.payment_method || o.paymentMethod || o.payment_info)) || {};
+
+      var tipUsd = pickNum(
+        [o, totals, tipData, charges],
+        ['total_tips', 'tip', 'tip_amount', 'tips']
+      );
+
+      var surchargeUsd = extractPaymentSurchargeUsd(o);
+      if (!surchargeUsd) {
+        surchargeUsd = pickNum(
+          [o, totals, charges, payment, paymentMethod],
+          ['surcharge', 'payment_surcharge', 'payment_method_surcharge', 'fee', 'payment_fee', 'gateway_fee', 'convenience_fee', 'service_charge', 'extra_charge', 'recargo', 'comision']
+        );
+      }
+
+      var discountUsd = Math.abs(
+        pickNum([o, totals, payment], ['discount', 'discounts', 'total_discounts', 'promo_discount', 'coupon_discount', 'descuento'])
+      );
+
+      var extraLists = [o && o.adjustments, o && o.fees, o && o.discounts_list, o && o.breakdown, (o && Array.isArray(o.charges)) ? o.charges : null];
+      for (var i = 0; i < extraLists.length; i++) {
+        var parsed = sumArrayAdjustments(extraLists[i]);
+        if (!surchargeUsd && parsed.surcharge > 0) surchargeUsd = parsed.surcharge;
+        if (!discountUsd && parsed.discount > 0) discountUsd = parsed.discount;
+      }
+
+      var rawTotal = pickNum([o, totals], ['total', 'amount', 'grand_total']);
+      var explicitSubtotal = pickNum([o, totals], ['subtotal', 'sub_total']);
+
+      var baseUsd = explicitSubtotal;
+      if (!baseUsd && rawTotal > 0) {
+        baseUsd = Math.max(0, rawTotal - tipUsd);
+      }
+
+      var totalUsd = rawTotal > 0 ? rawTotal : (baseUsd + tipUsd);
+      if (surchargeUsd > 0 && totalUsd > 0 && Math.abs((baseUsd + tipUsd) - totalUsd) < 0.02) {
+        totalUsd = Number((totalUsd + surchargeUsd).toFixed(2));
+      }
+
+      var adjustmentUsd = Number((surchargeUsd - discountUsd).toFixed(2));
+
+      return {
+        baseUsd: Number(baseUsd.toFixed(2)),
+        tipUsd: Number(tipUsd.toFixed(2)),
+        surchargeUsd: Number(surchargeUsd.toFixed(2)),
+        discountUsd: Number(discountUsd.toFixed(2)),
+        adjustmentUsd: adjustmentUsd,
+        totalUsd: Number(totalUsd.toFixed(2))
+      };
+    }
+    
     async function loadOrders() {
       const btn = document.getElementById('refreshOrdersBtn'); if (btn) btn.classList.add('opacity-60');
       try {
