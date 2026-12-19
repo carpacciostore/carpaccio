@@ -546,7 +546,6 @@
             ordersList = items.map(o => {
               const { baseUsd, tipUsd, totalUsd } = extractOrderAmounts(o);
               const areaLabel = o.address?.area ? ` • ${o.address.area}` : '';
-              const tipLabel = tipUsd > 0 ? ` • Propina: $${tipUsd.toFixed(2)}` : '';
               return {
                 id: String(o.daily_id ?? o.code ?? o.order_number ?? o.id ?? 'S/N'),
                 customerName: o.client?.name || o.customer?.name || o.customer_name || 'Cliente',
@@ -555,7 +554,7 @@
                 baseUsd,
                 tipUsd,
                 usdAmount: totalUsd,
-                itemsSummary: `${o.notes || 'Pedido OlaClick'}${areaLabel}${tipLabel}`
+                itemsSummary: `${o.notes || 'Pedido OlaClick'}${areaLabel}`
               };
             });
             persistOrders();
@@ -573,7 +572,6 @@
       const customerName = document.getElementById('newOrderCustomer').value.trim();
       if (!baseUsd || baseUsd <= 0 || !customerName) return showToast('Completa cliente y monto', 'warning');
       const usdAmount = Number((baseUsd + tipUsd).toFixed(2));
-      const tipLabel = tipUsd > 0 ? ` • Propina: $${tipUsd.toFixed(2)}` : '';
       ordersList.unshift({
         id: document.getElementById('newOrderId').value.trim() || String(ordersList.length + 1),
         customerName,
@@ -582,7 +580,7 @@
         baseUsd,
         tipUsd,
         usdAmount,
-        itemsSummary: `${document.getElementById('newOrderItems').value.trim() || 'Orden manual'}${tipLabel}`
+        itemsSummary: document.getElementById('newOrderItems').value.trim() || 'Orden manual'
       });
       document.getElementById('newOrderTip').value = '';
       persistOrders(); closeAddOrderModal(); renderOrders();
@@ -620,8 +618,9 @@
         const tipUsd = Number(o.tipUsd || 0);
         const badgeStyle = getOrderTypeBadgeStyle(o.type);
         const tipBadge = tipUsd > 0
-          ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Propina: $${tipUsd.toFixed(2)} (Bs. ${formatBs(tipUsd * currentBcvRate)})</span>`
+          ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Propina: $${tipUsd.toFixed(2)}</span>`
           : '';
+        const cleanSummary = String(o.itemsSummary || '').replace(/\s*•\s*Propina:\s*\$[\d.,]+/i, '');
         return `
           <article class="bg-slate-900 border ${tipUsd > 0 ? 'border-emerald-500/40' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
             <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-800">
@@ -633,7 +632,7 @@
                   ${tipBadge}
                 </div>
                 <h3 class="font-bold text-white mt-1">${escapeHtml(o.customerName)}</h3>
-                <p class="text-xs text-slate-400 truncate max-w-md">${escapeHtml(o.itemsSummary)}</p>
+                <p class="text-xs text-slate-400 truncate max-w-md">${escapeHtml(cleanSummary)}</p>
               </div>
               <div class="flex items-start gap-2">
                 <div class="text-right bg-slate-950 px-3 py-2 rounded-xl border border-slate-800">
