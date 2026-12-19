@@ -160,7 +160,7 @@
               <i data-lucide="shopping-bag" class="w-5 h-5 text-rose-400"></i>
               Pedidos Activos
             </h2>
-            <p class="text-xs text-slate-400">Sincroniza desde OlaClick o carga una orden rápida. Los totales ya incluyen propina si aplica.</p>
+            <p class="text-xs text-slate-400">Sincroniza desde OlaClick o carga una orden rápida. Incluye recargos/descuentos por método de pago y propina.</p>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <div id="tipsSummaryBadge" class="bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold px-3 py-1.5 rounded-xl tabular-nums">
@@ -302,9 +302,10 @@
           <div><label class="block text-xs text-slate-400 mb-1">Monto USD ($)*</label><input type="number" step="0.01" min="0" id="newOrderUsd" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-bold" /></div>
         </div>
         <div><label class="block text-xs text-slate-400 mb-1">Cliente*</label><input type="text" id="newOrderCustomer" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" /></div>
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div><label class="block text-xs text-slate-400 mb-1">Modalidad</label><select id="newOrderType" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"><option value="Delivery">Delivery</option><option value="Pick up">Pick up</option><option value="Local">Local</option></select></div>
           <div><label class="block text-xs text-slate-400 mb-1">Propina ($)</label><input type="number" step="0.01" min="0" id="newOrderTip" placeholder="0.00" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" /></div>
+          <div><label class="block text-xs text-slate-400 mb-1">Ajuste (+/- $)</label><input type="number" step="0.01" id="newOrderAdj" placeholder="0.00" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" /></div>
           <div><label class="block text-xs text-slate-400 mb-1">Detalle</label><input type="text" id="newOrderItems" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" /></div>
         </div>
         <div class="flex justify-end gap-2">
@@ -377,20 +378,20 @@
       try { if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); } catch (_) {}
     }
 
-function escapeHtml(str) {
-  var s = String(str == null ? '' : str);
-  var out = '';
-  for (var i = 0; i < s.length; i++) {
-    var c = s.charCodeAt(i);
-    if (c === 38) out += '&amp;';
-    else if (c === 60) out += '&lt;';
-    else if (c === 62) out += '&gt;';
-    else if (c === 34) out += '&quot;';
-    else if (c === 39) out += '&#39;';
-    else out += s.charAt(i);
-  }
-  return out;
-}
+    function escapeHtml(str) {
+      var s = String(str == null ? '' : str);
+      var out = '';
+      for (var i = 0; i < s.length; i++) {
+        var c = s.charCodeAt(i);
+        if (c === 38) out += '&';
+        else if (c === 60) out += '<';
+        else if (c === 62) out += '>';
+        else if (c === 34) out += '"';
+        else if (c === 39) out += ''';
+        else out += s.charAt(i);
+      }
+      return out;
+    }
 
     function toNum(val) {
       if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
@@ -581,27 +582,76 @@ function escapeHtml(str) {
       return isNaN(d.getTime()) ? 'Reciente' : d.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
     }
 
+    function sumArrayAdjustments(arr) {
+      if (!Array.isArray(arr)) return { surcharge: 0, discount: 0 };
+      let surcharge = 0, discount = 0;
+      for (const item of arr) {
+        if (!item || typeof item !== 'object') continue;
+        const kind = String(item.type || item.kind || item.name || item.label || item.concept || '').toLowerCase();
+        const amt = toNum(item.amount ?? item.value ?? item.total ?? item.price ?? 0);
+        if (!amt) continue;
+        if (amt < 0 || /desc|discount|promo|coupon|cupon/.test(kind)) {
+          discount += Math.abs(amt);
+        } else if (/recargo|surcharge|fee|comision|commission|charge|payment/.test(kind)) {
+          surcharge += amt;
+        }
+      }
+      return { surcharge, discount };
+    }
+
     function extractOrderAmounts(o) {
       const totals = (o && o.totals) || {};
       const charges = (o && o.charges) || {};
       const tipData = (o && o.tip_data) || {};
-      const rawTotal = toNum((o && (o.total || o.amount || o.grand_total)) || totals.total || totals.grand_total || 0);
-      const tipUsd = toNum((o && (o.total_tips || o.tip || o.tip_amount || o.tips)) || totals.tip || totals.tips || totals.tip_amount || tipData.amount || charges.tip || 0);
-      const explicitSubtotal = toNum((o && (o.subtotal || o.sub_total)) || totals.subtotal || totals.sub_total || 0);
+      const payment = (o && o.payment) || {};
 
-      let baseUsd = rawTotal;
-      let totalUsd = rawTotal;
-      if (explicitSubtotal > 0) {
-        baseUsd = explicitSubtotal;
-        totalUsd = rawTotal >= explicitSubtotal + tipUsd - 0.02 ? rawTotal : explicitSubtotal + tipUsd;
-      } else if (tipUsd > 0 && rawTotal > 0) {
-        baseUsd = Math.max(0, rawTotal - tipUsd);
-        totalUsd = rawTotal;
-      } else if (tipUsd > 0 && rawTotal === 0) {
-        baseUsd = 0;
-        totalUsd = tipUsd;
+      const tipUsd = toNum(
+        (o && (o.total_tips ?? o.tip ?? o.tip_amount ?? o.tips)) ??
+        totals.tip ?? totals.tips ?? totals.tip_amount ??
+        tipData.amount ?? charges.tip ?? 0
+      );
+
+      let surchargeUsd = toNum(
+        (o && (o.surcharge ?? o.payment_surcharge ?? o.fee ?? o.payment_fee ?? o.service_charge ?? o.recargo)) ??
+        totals.surcharge ?? totals.fee ?? totals.recargo ??
+        charges.surcharge ?? charges.fee ?? payment.surcharge ?? payment.fee ?? 0
+      );
+
+      const rawDiscount = toNum(
+        (o && (o.discount ?? o.discounts ?? o.total_discounts ?? o.promo_discount ?? o.coupon_discount ?? o.descuento)) ??
+        totals.discount ?? totals.discounts ?? totals.descuento ?? 0
+      );
+      let discountUsd = Math.abs(rawDiscount);
+
+      const extraLists = [o && o.adjustments, o && o.fees, o && o.discounts_list, Array.isArray(charges) ? charges : null];
+      for (const list of extraLists) {
+        const parsed = sumArrayAdjustments(list);
+        if (!surchargeUsd && parsed.surcharge > 0) surchargeUsd = parsed.surcharge;
+        if (!discountUsd && parsed.discount > 0) discountUsd = parsed.discount;
       }
-      return { baseUsd: Number(baseUsd.toFixed(2)), tipUsd: Number(tipUsd.toFixed(2)), totalUsd: Number(totalUsd.toFixed(2)) };
+
+      const rawTotal = toNum((o && (o.total ?? o.amount ?? o.grand_total)) ?? totals.total ?? totals.grand_total ?? 0);
+      const explicitSubtotal = toNum((o && (o.subtotal ?? o.sub_total)) ?? totals.subtotal ?? totals.sub_total ?? 0);
+
+      const adjustmentUsd = surchargeUsd - discountUsd;
+      let baseUsd = explicitSubtotal;
+      if (!baseUsd && rawTotal > 0) {
+        baseUsd = Math.max(0, rawTotal - tipUsd - adjustmentUsd);
+      }
+
+      const computedTotal = baseUsd + tipUsd + adjustmentUsd;
+      const totalUsd = (rawTotal > 0 && Math.abs(rawTotal - computedTotal) <= 0.05)
+        ? rawTotal
+        : (explicitSubtotal > 0 ? Math.max(0, computedTotal) : (rawTotal > 0 ? Math.max(rawTotal, computedTotal) : Math.max(0, computedTotal)));
+
+      return {
+        baseUsd: Number(baseUsd.toFixed(2)),
+        tipUsd: Number(tipUsd.toFixed(2)),
+        surchargeUsd: Number(surchargeUsd.toFixed(2)),
+        discountUsd: Number(discountUsd.toFixed(2)),
+        adjustmentUsd: Number(adjustmentUsd.toFixed(2)),
+        totalUsd: Number(totalUsd.toFixed(2))
+      };
     }
 
     async function loadOrders() {
@@ -627,6 +677,9 @@ function escapeHtml(str) {
                 timeAgo: formatOrderTime(dateForTime),
                 baseUsd: amt.baseUsd,
                 tipUsd: amt.tipUsd,
+                surchargeUsd: amt.surchargeUsd,
+                discountUsd: amt.discountUsd,
+                adjustmentUsd: amt.adjustmentUsd,
                 usdAmount: amt.totalUsd,
                 itemsSummary: ((o && o.notes) || 'Pedido OlaClick') + areaLabel
               };
@@ -644,9 +697,10 @@ function escapeHtml(str) {
     function saveNewOrder() {
       const baseUsd = parseFloat(document.getElementById('newOrderUsd').value);
       const tipUsd = parseFloat(document.getElementById('newOrderTip').value || '0') || 0;
+      const adjUsd = parseFloat(document.getElementById('newOrderAdj').value || '0') || 0;
       const customerName = document.getElementById('newOrderCustomer').value.trim();
       if (!baseUsd || baseUsd <= 0 || !customerName) return showToast('Completa cliente y monto', 'warning');
-      const usdAmount = Number((baseUsd + tipUsd).toFixed(2));
+      const usdAmount = Number(Math.max(0, baseUsd + tipUsd + adjUsd).toFixed(2));
       ordersList.unshift({
         id: document.getElementById('newOrderId').value.trim() || String(ordersList.length + 1),
         customerName: customerName,
@@ -654,10 +708,14 @@ function escapeHtml(str) {
         timeAgo: new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }),
         baseUsd: baseUsd,
         tipUsd: tipUsd,
+        surchargeUsd: adjUsd > 0 ? adjUsd : 0,
+        discountUsd: adjUsd < 0 ? Math.abs(adjUsd) : 0,
+        adjustmentUsd: adjUsd,
         usdAmount: usdAmount,
         itemsSummary: document.getElementById('newOrderItems').value.trim() || 'Orden manual'
       });
       document.getElementById('newOrderTip').value = '';
+      document.getElementById('newOrderAdj').value = '';
       persistOrders(); closeAddOrderModal(); renderOrders();
     }
     function removeOrder(i) { ordersList.splice(i, 1); persistOrders(); renderOrders(); }
@@ -672,8 +730,12 @@ function escapeHtml(str) {
 
     function handleOrderCopy(index) {
       const o = ordersList[index]; if (!o) return;
-      const tipNote = o.tipUsd > 0 ? ' (incluye propina $' + o.tipUsd.toFixed(2) + ')' : '';
-      copyToClipboard(buildWhatsAppMessage({ usdAmount: o.usdAmount }), '¡Mensaje copiado! Total $' + o.usdAmount.toFixed(2) + tipNote);
+      const parts = [];
+      if (o.tipUsd > 0) parts.push('propina $' + toNum(o.tipUsd).toFixed(2));
+      if (toNum(o.adjustmentUsd) > 0) parts.push('recargo +$' + toNum(o.adjustmentUsd).toFixed(2));
+      if (toNum(o.adjustmentUsd) < 0) parts.push('desc. -$' + Math.abs(toNum(o.adjustmentUsd)).toFixed(2));
+      const note = parts.length ? ' (incluye ' + parts.join(', ') + ')' : '';
+      copyToClipboard(buildWhatsAppMessage({ usdAmount: o.usdAmount }), '¡Mensaje copiado! Total $' + toNum(o.usdAmount).toFixed(2) + note);
     }
     function handleOrderWhatsApp(index) {
       const o = ordersList[index]; if (!o) return;
@@ -697,11 +759,22 @@ function escapeHtml(str) {
       el.innerHTML = ordersList.map((o, i) => {
         const tipUsd = toNum(o.tipUsd);
         const tipBs = tipUsd * currentBcvRate;
+        const adjUsd = toNum(o.adjustmentUsd);
         const totalUsd = toNum(o.usdAmount);
-        const baseUsd = o.baseUsd !== undefined ? toNum(o.baseUsd) : Math.max(0, totalUsd - tipUsd);
+        const baseUsd = o.baseUsd !== undefined ? toNum(o.baseUsd) : Math.max(0, totalUsd - tipUsd - adjUsd);
         const badgeStyle = getOrderTypeBadgeStyle(o.type);
         const tipClass = tipUsd > 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-slate-800 text-slate-400 border border-slate-700';
         const cardBorder = tipUsd > 0 ? 'border-emerald-500/40' : 'border-slate-800';
+        const adjBadge = adjUsd > 0
+          ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Recargo: +$' + adjUsd.toFixed(2) + '</span>'
+          : (adjUsd < 0
+            ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">Desc.: -$' + Math.abs(adjUsd).toFixed(2) + '</span>'
+            : '');
+        const adjText = adjUsd > 0
+          ? ' · Recargo: <strong class="text-amber-300">+$' + adjUsd.toFixed(2) + '</strong>'
+          : (adjUsd < 0
+            ? ' · Desc.: <strong class="text-sky-300">-$' + Math.abs(adjUsd).toFixed(2) + '</strong>'
+            : '');
         return (
           '<article class="bg-slate-900 border ' + cardBorder + ' rounded-2xl p-4 space-y-3">' +
             '<div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-800">' +
@@ -711,10 +784,11 @@ function escapeHtml(str) {
                   '<span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ' + badgeStyle + '">' + escapeHtml(o.type) + '</span>' +
                   '<span class="text-xs text-slate-400">• ' + escapeHtml(o.timeAgo || 'Reciente') + '</span>' +
                   '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ' + tipClass + '">Propina: $' + tipUsd.toFixed(2) + ' (Bs. ' + formatBs(tipBs) + ')</span>' +
+                  adjBadge +
                 '</div>' +
                 '<h3 class="font-bold text-white mt-1">' + escapeHtml(o.customerName) + '</h3>' +
                 '<p class="text-xs text-slate-400 truncate max-w-md">' + escapeHtml(o.itemsSummary || '') + '</p>' +
-                '<p class="text-[11px] text-slate-400 mt-1 tabular-nums">Subtotal: $' + baseUsd.toFixed(2) + ' · Propina: <strong class="' + (tipUsd > 0 ? 'text-emerald-300' : 'text-slate-300') + '">$' + tipUsd.toFixed(2) + '</strong></p>' +
+                '<p class="text-[11px] text-slate-400 mt-1 tabular-nums">Subtotal: $' + baseUsd.toFixed(2) + adjText + ' · Propina: <strong class="' + (tipUsd > 0 ? 'text-emerald-300' : 'text-slate-300') + '">$' + tipUsd.toFixed(2) + '</strong></p>' +
               '</div>' +
               '<div class="flex items-start gap-2">' +
                 '<div class="text-right bg-slate-950 px-3 py-2 rounded-xl border border-slate-800">' +
@@ -838,7 +912,7 @@ function escapeHtml(str) {
       const closed = Boolean(raw.closed) || isClosedOcStatus(raw);
       const whenBadge = schedParts ? ((schedParts.dateStr === todayStr ? 'Hoy' : schedParts.shortDate) + ' · ' + schedParts.time12) : (createdParts ? ((createdParts.dateStr === todayStr ? 'Hoy' : createdParts.shortDate) + ' · ' + createdParts.time12) : 'Hoy');
       const uid = orderNum + '__' + customerName + '__' + (scheduledRaw || createdAt || whenBadge);
-      return { uid: uid, id: orderNum, customerName: customerName, type: type, area: area, schedParts: schedParts, isFutureScheduled: isFutureScheduled, whenBadge: whenBadge, totalLabel: totalLabel, tipUsd: amt.tipUsd, closed: closed };
+      return { uid: uid, id: orderNum, customerName: customerName, type: type, area: area, schedParts: schedParts, isFutureScheduled: isFutureScheduled, whenBadge: whenBadge, totalLabel: totalLabel, tipUsd: amt.tipUsd, adjustmentUsd: amt.adjustmentUsd, closed: closed };
     }
 
     function renderOcOrdersList() {
@@ -864,6 +938,8 @@ function escapeHtml(str) {
               (oc.id ? '<span class="text-slate-400">• #' + escapeHtml(oc.id) + '</span>' : '') +
               (oc.totalLabel ? '<span class="text-slate-400">• ' + escapeHtml(oc.totalLabel) + '</span>' : '') +
               (oc.tipUsd > 0 ? '<span class="text-emerald-300">• Propina $' + oc.tipUsd.toFixed(2) + '</span>' : '') +
+              (toNum(oc.adjustmentUsd) > 0 ? '<span class="text-amber-300">• Recargo +$' + toNum(oc.adjustmentUsd).toFixed(2) + '</span>' : '') +
+              (toNum(oc.adjustmentUsd) < 0 ? '<span class="text-sky-300">• Desc. -$' + Math.abs(toNum(oc.adjustmentUsd)).toFixed(2) + '</span>' : '') +
             '</div>' +
             '<div class="text-sm font-extrabold text-white truncate">' + escapeHtml(oc.customerName) + (oc.area ? ' (' + escapeHtml(oc.area) + ')' : '') + '</div>' +
           '</div>' +
